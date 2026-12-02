@@ -422,11 +422,10 @@ describe('CreditCardsService', () => {
         deletedAt: null,
       });
 
-      prisma.creditCardInvoice.update.mockResolvedValue({
+      prisma.creditCardInvoice.update.mockImplementation(({ data }) => ({
         id: 'inv-1',
-        status: InvoiceStatus.PAID,
-        paidAmount: new Prisma.Decimal(500),
-      });
+        ...data,
+      }));
 
       prisma.category.findFirst.mockResolvedValue({ id: 'cat-pay' });
       prisma.transaction.create.mockResolvedValue({ id: 'tx-pay' });
@@ -437,12 +436,14 @@ describe('CreditCardsService', () => {
       });
 
       expect(result.status).toBe(InvoiceStatus.PAID);
+      expect(result.paidAt).toEqual(expect.any(Date));
       expect(prisma.transaction.create).toHaveBeenCalledWith({
         data: expect.objectContaining({
           accountId: 'acc-1',
           paidInvoiceId: 'inv-1',
           type: TransactionType.EXPENSE,
           amount: new Prisma.Decimal(500),
+          transactionDate: expect.any(Date),
         }),
       });
       expect(prisma.account.update).toHaveBeenCalledWith({
@@ -743,6 +744,34 @@ describe('CreditCardsService', () => {
         }),
       ).rejects.toThrow(
         new BadRequestException('Valor do pagamento deve ser maior que zero'),
+      );
+    });
+
+    it('should reject payment when remainingAmount <= 0 even if invoice status is not PAID', async () => {
+      prisma.creditCardInvoice.findUnique.mockResolvedValue({
+        id: 'inv-1',
+        totalAmount: new Prisma.Decimal(500),
+        paidAmount: new Prisma.Decimal(500),
+        status: InvoiceStatus.CLOSED,
+        creditCard: {
+          id: 'card-1',
+          name: 'Nubank',
+          userId: 'user-1',
+        },
+      });
+      prisma.account.findUnique.mockResolvedValue({
+        id: 'acc-1',
+        userId: 'user-1',
+        deletedAt: null,
+      });
+
+      await expect(
+        service.payInvoice('user-1', 'inv-1', {
+          accountId: 'acc-1',
+          amount: 50,
+        }),
+      ).rejects.toThrow(
+        new BadRequestException('Esta fatura já foi totalmente paga'),
       );
     });
 

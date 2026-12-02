@@ -257,10 +257,13 @@ export default function CreditCardsPage() {
   const payModalPaid = Number(selectedInvoice?.paidAmount || 0);
   const payModalRemaining = Math.max(0, Number((payModalTotal - payModalPaid).toFixed(2)));
   const parsedPayAmount = parseFloat(paymentAmount);
+  const isNonPositiveAmount =
+    paymentAmount.trim() !== '' && !isNaN(parsedPayAmount) && parsedPayAmount <= 0;
   const isPayAmountInvalid = isNaN(parsedPayAmount) || parsedPayAmount <= 0;
   const exceedsRemaining =
     !isNaN(parsedPayAmount) &&
     Math.round(parsedPayAmount * 100) > Math.round(payModalRemaining * 100);
+  const hasPayAmountError = exceedsRemaining || isNonPositiveAmount;
 
   const handlePayInvoice = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -908,16 +911,20 @@ export default function CreditCardsPage() {
                   value={paymentAmount}
                   onChange={(e) => setPaymentAmount(e.target.value)}
                   className={`w-full bg-slate-800 border rounded-xl px-3.5 py-2 text-xs sm:text-sm text-white focus:outline-none focus:ring-2 ${
-                    exceedsRemaining
+                    hasPayAmountError
                       ? 'border-rose-500 focus:ring-rose-500'
                       : 'border-slate-700 focus:ring-emerald-500'
                   }`}
                 />
-                {exceedsRemaining && (
+                {exceedsRemaining ? (
                   <p className="mt-1.5 text-xs text-rose-400">
                     O valor informado não pode exceder o restante da fatura ({formatCurrency(payModalRemaining)}).
                   </p>
-                )}
+                ) : isNonPositiveAmount ? (
+                  <p className="mt-1.5 text-xs text-rose-400">
+                    O valor do pagamento deve ser maior que zero.
+                  </p>
+                ) : null}
               </div>
 
               <button
