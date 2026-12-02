@@ -494,14 +494,28 @@ export class CreditCardsService {
         throw new ForbiddenException('Você não tem permissão para debitar desta conta bancária');
       }
 
-      const amountToPay = dto.amount
-        ? new Prisma.Decimal(dto.amount)
-        : invoice.totalAmount.minus(invoice.paidAmount);
+      const remainingAmount = invoice.totalAmount.minus(invoice.paidAmount);
+
+      if (remainingAmount.lte(0)) {
+        throw new BadRequestException('Esta fatura já foi totalmente paga');
+      }
+
+      const amountToPay =
+        dto.amount !== undefined && dto.amount !== null
+          ? new Prisma.Decimal(dto.amount)
+          : remainingAmount;
 
       if (amountToPay.lte(0)) {
         throw new BadRequestException('Valor do pagamento deve ser maior que zero');
       }
 
+      if (amountToPay.gt(remainingAmount)) {
+        throw new BadRequestException(
+          `Valor do pagamento (R$ ${amountToPay.toFixed(2)}) não pode exceder o valor restante da fatura (R$ ${remainingAmount.toFixed(2)})`,
+        );
+      }
+
+      const paymentDateTime = this.parsePaymentDate(dto.paymentDate, dto.paymentTime);
       const newPaidAmount = invoice.paidAmount.add(amountToPay);
       const isFullPayment = newPaidAmount.gte(invoice.totalAmount);
 
@@ -513,7 +527,7 @@ export class CreditCardsService {
         data: {
           paidAmount: newPaidAmount,
           status: isFullPayment ? InvoiceStatus.PAID : partialStatus,
-          paidAt: isFullPayment ? new Date() : null,
+          paidAt: isFullPayment ? paymentDateTime : null,
         },
       });
 
@@ -545,7 +559,7 @@ export class CreditCardsService {
           type: TransactionType.EXPENSE,
           amount: amountToPay,
           description: `Pagamento de Fatura ${invoice.creditCard.name} (${invoice.referenceMonth})`,
-          transactionDate: new Date(),
+          transactionDate: paymentDateTime,
           status: TransactionStatus.COMPLETED,
         },
       });
@@ -579,6 +593,21 @@ export class CreditCardsService {
             category: true,
             person: {
               select: { id: true, name: true, color: true, avatarUrl: true },
+            },
+          },
+          orderBy: { transactionDate: 'desc' },
+        },
+        paymentTransactions: {
+          where: {
+            deletedAt: null,
+          },
+          select: {
+            id: true,
+            amount: true,
+            transactionDate: true,
+            description: true,
+            account: {
+              select: { id: true, name: true },
             },
           },
           orderBy: { transactionDate: 'desc' },
@@ -627,8 +656,29 @@ export class CreditCardsService {
       personColor: item.color,
     }));
 
+    const totalAmountDecimal =
+      invoice.totalAmount instanceof Prisma.Decimal
+        ? invoice.totalAmount
+        : new Prisma.Decimal(invoice.totalAmount || 0);
+    const paidAmountDecimal =
+      invoice.paidAmount instanceof Prisma.Decimal
+        ? invoice.paidAmount
+        : new Prisma.Decimal(invoice.paidAmount || 0);
+    const rawRemaining = totalAmountDecimal.minus(paidAmountDecimal);
+    const remainingAmount = rawRemaining.lt(0) ? new Prisma.Decimal(0) : rawRemaining;
+
+    const payments = ((invoice as any).paymentTransactions || []).map((pt: any) => ({
+      id: pt.id,
+      amount: Number(pt.amount),
+      paymentDate: pt.transactionDate,
+      accountName: pt.account?.name || null,
+      description: pt.description,
+    }));
+
     return {
       ...invoice,
+      remainingAmount: remainingAmount.toNumber(),
+      payments,
       personBreakdown,
       personTotals: personBreakdown,
     };
@@ -814,5 +864,54 @@ export class CreditCardsService {
     }
 
     return account;
+  }
+
+  private parsePaymentDate(paymentDate?: string, paymentTime?: string): Date {
+    if (!paymentDate && !paymentTime) {
+      return new Date();
+    }
+
+    const now = new Date();
+    let year = now.getFullYear();
+    let month = now.getMonth();
+    let day = now.getDate();
+    let hour = 12;
+    let minute = 0;
+    let second = 0;
+
+    if (paymentDate) {
+      const parts = paymentDate.split('T');
+      const dateParts = parts[0].split('-').map(Number);
+      if (dateParts.length === 3 && !isNaN(dateParts[0]) && !isNaN(dateParts[1]) && !isNaN(dateParts[2])) {
+        year = dateParts[0];
+        month = dateParts[1] - 1;
+        day = dateParts[2];
+      } else {
+        const d = new Date(paymentDate);
+        year = d.getFullYear();
+        month = d.getMonth();
+        day = d.getDate();
+      }
+
+      if (parts[1]) {
+        const timeParts = parts[1].split(':').map(Number);
+        if (timeParts.length >= 2 && !isNaN(timeParts[0]) && !isNaN(timeParts[1])) {
+          hour = timeParts[0];
+          minute = timeParts[1];
+          second = !isNaN(timeParts[2]) ? Math.floor(timeParts[2]) : 0;
+        }
+      }
+    }
+
+    if (paymentTime) {
+      const timeParts = paymentTime.split(':').map(Number);
+      if (timeParts.length >= 2 && !isNaN(timeParts[0]) && !isNaN(timeParts[1])) {
+        hour = timeParts[0];
+        minute = timeParts[1];
+        second = 0;
+      }
+    }
+
+    return new Date(year, month, day, hour, minute, second, 0);
   }
 }

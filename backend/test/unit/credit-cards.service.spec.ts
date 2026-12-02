@@ -486,6 +486,266 @@ describe('CreditCardsService', () => {
       expect(result.paidAmount).toEqual(new Prisma.Decimal(200));
     });
 
+    it('should persist custom paymentDate and paymentTime on full payment transaction and invoice paidAt', async () => {
+      prisma.creditCardInvoice.findUnique.mockResolvedValue({
+        id: 'inv-1',
+        referenceMonth: '2026-12',
+        totalAmount: new Prisma.Decimal(500),
+        paidAmount: new Prisma.Decimal(0),
+        status: InvoiceStatus.CLOSED,
+        creditCard: {
+          id: 'card-1',
+          name: 'Nubank',
+          userId: 'user-1',
+          familyId: null,
+        },
+      });
+      prisma.account.findUnique.mockResolvedValue({
+        id: 'acc-1',
+        userId: 'user-1',
+        deletedAt: null,
+      });
+      prisma.category.findFirst.mockResolvedValue({ id: 'cat-pay' });
+      prisma.creditCardInvoice.update.mockImplementation(({ data }) => ({
+        id: 'inv-1',
+        ...data,
+      }));
+      prisma.transaction.create.mockResolvedValue({ id: 'tx-pay' });
+      prisma.account.update.mockResolvedValue({ id: 'acc-1' });
+
+      const expectedDate = new Date(2026, 11, 1, 15, 45, 0, 0);
+
+      const result = await service.payInvoice('user-1', 'inv-1', {
+        accountId: 'acc-1',
+        paymentDate: '2026-12-01',
+        paymentTime: '15:45',
+      });
+
+      expect(result.status).toBe(InvoiceStatus.PAID);
+      expect(result.paidAt).toEqual(expectedDate);
+      expect(prisma.transaction.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          paidInvoiceId: 'inv-1',
+          transactionDate: expectedDate,
+        }),
+      });
+    });
+
+    it('should persist custom paymentDate and paymentTime on partial payment while keeping paidAt null', async () => {
+      prisma.creditCardInvoice.findUnique.mockResolvedValue({
+        id: 'inv-1',
+        referenceMonth: '2026-12',
+        totalAmount: new Prisma.Decimal(500),
+        paidAmount: new Prisma.Decimal(0),
+        status: InvoiceStatus.CLOSED,
+        creditCard: {
+          id: 'card-1',
+          name: 'Nubank',
+          userId: 'user-1',
+          familyId: null,
+        },
+      });
+      prisma.account.findUnique.mockResolvedValue({
+        id: 'acc-1',
+        userId: 'user-1',
+        deletedAt: null,
+      });
+      prisma.category.findFirst.mockResolvedValue({ id: 'cat-pay' });
+      prisma.creditCardInvoice.update.mockImplementation(({ data }) => ({
+        id: 'inv-1',
+        ...data,
+      }));
+      prisma.transaction.create.mockResolvedValue({ id: 'tx-pay' });
+      prisma.account.update.mockResolvedValue({ id: 'acc-1' });
+
+      const expectedDate = new Date(2026, 11, 1, 9, 30, 0, 0);
+
+      const result = await service.payInvoice('user-1', 'inv-1', {
+        accountId: 'acc-1',
+        amount: 200,
+        paymentDate: '2026-12-01',
+        paymentTime: '09:30',
+      });
+
+      expect(result.status).toBe(InvoiceStatus.CLOSED);
+      expect(result.paidAt).toBeNull();
+      expect(prisma.transaction.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          transactionDate: expectedDate,
+        }),
+      });
+    });
+
+    it('should default paymentTime to 12:00 local when only paymentDate is provided', async () => {
+      prisma.creditCardInvoice.findUnique.mockResolvedValue({
+        id: 'inv-1',
+        referenceMonth: '2026-12',
+        totalAmount: new Prisma.Decimal(500),
+        paidAmount: new Prisma.Decimal(0),
+        status: InvoiceStatus.OPEN,
+        creditCard: {
+          id: 'card-1',
+          name: 'Nubank',
+          userId: 'user-1',
+          familyId: null,
+        },
+      });
+      prisma.account.findUnique.mockResolvedValue({
+        id: 'acc-1',
+        userId: 'user-1',
+        deletedAt: null,
+      });
+      prisma.category.findFirst.mockResolvedValue({ id: 'cat-pay' });
+      prisma.creditCardInvoice.update.mockImplementation(({ data }) => ({
+        id: 'inv-1',
+        ...data,
+      }));
+      prisma.transaction.create.mockResolvedValue({ id: 'tx-pay' });
+      prisma.account.update.mockResolvedValue({ id: 'acc-1' });
+
+      const expectedDate = new Date(2026, 11, 1, 12, 0, 0, 0);
+
+      await service.payInvoice('user-1', 'inv-1', {
+        accountId: 'acc-1',
+        paymentDate: '2026-12-01',
+      });
+
+      expect(prisma.transaction.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          transactionDate: expectedDate,
+        }),
+      });
+    });
+
+    it('should reject payment when amount exceeds totalAmount (no prior payment)', async () => {
+      prisma.creditCardInvoice.findUnique.mockResolvedValue({
+        id: 'inv-1',
+        totalAmount: new Prisma.Decimal(500),
+        paidAmount: new Prisma.Decimal(0),
+        status: InvoiceStatus.CLOSED,
+        creditCard: {
+          id: 'card-1',
+          name: 'Nubank',
+          userId: 'user-1',
+        },
+      });
+      prisma.account.findUnique.mockResolvedValue({
+        id: 'acc-1',
+        userId: 'user-1',
+        deletedAt: null,
+      });
+
+      await expect(
+        service.payInvoice('user-1', 'inv-1', {
+          accountId: 'acc-1',
+          amount: 550,
+        }),
+      ).rejects.toThrow(
+        new BadRequestException(
+          'Valor do pagamento (R$ 550.00) não pode exceder o valor restante da fatura (R$ 500.00)',
+        ),
+      );
+      expect(prisma.creditCardInvoice.update).not.toHaveBeenCalled();
+      expect(prisma.transaction.create).not.toHaveBeenCalled();
+      expect(prisma.account.update).not.toHaveBeenCalled();
+    });
+
+    it('should reject payment when amount exceeds remaining amount after partial payments', async () => {
+      prisma.creditCardInvoice.findUnique.mockResolvedValue({
+        id: 'inv-1',
+        totalAmount: new Prisma.Decimal(500),
+        paidAmount: new Prisma.Decimal(200),
+        status: InvoiceStatus.CLOSED,
+        creditCard: {
+          id: 'card-1',
+          name: 'Nubank',
+          userId: 'user-1',
+        },
+      });
+      prisma.account.findUnique.mockResolvedValue({
+        id: 'acc-1',
+        userId: 'user-1',
+        deletedAt: null,
+      });
+
+      await expect(
+        service.payInvoice('user-1', 'inv-1', {
+          accountId: 'acc-1',
+          amount: 350,
+        }),
+      ).rejects.toThrow(
+        new BadRequestException(
+          'Valor do pagamento (R$ 350.00) não pode exceder o valor restante da fatura (R$ 300.00)',
+        ),
+      );
+      expect(prisma.creditCardInvoice.update).not.toHaveBeenCalled();
+      expect(prisma.transaction.create).not.toHaveBeenCalled();
+      expect(prisma.account.update).not.toHaveBeenCalled();
+    });
+
+    it('should allow paying exact remaining amount after partial payments and mark invoice as PAID', async () => {
+      prisma.creditCardInvoice.findUnique.mockResolvedValue({
+        id: 'inv-1',
+        referenceMonth: '2026-12',
+        totalAmount: new Prisma.Decimal(500),
+        paidAmount: new Prisma.Decimal(200),
+        status: InvoiceStatus.CLOSED,
+        creditCard: {
+          id: 'card-1',
+          name: 'Nubank',
+          userId: 'user-1',
+        },
+      });
+      prisma.account.findUnique.mockResolvedValue({
+        id: 'acc-1',
+        userId: 'user-1',
+        deletedAt: null,
+      });
+      prisma.category.findFirst.mockResolvedValue({ id: 'cat-pay' });
+      prisma.creditCardInvoice.update.mockImplementation(({ data }) => ({
+        id: 'inv-1',
+        ...data,
+      }));
+      prisma.transaction.create.mockResolvedValue({ id: 'tx-pay' });
+      prisma.account.update.mockResolvedValue({ id: 'acc-1' });
+
+      const result = await service.payInvoice('user-1', 'inv-1', {
+        accountId: 'acc-1',
+        amount: 300,
+      });
+
+      expect(result.status).toBe(InvoiceStatus.PAID);
+      expect(result.paidAmount).toEqual(new Prisma.Decimal(500));
+    });
+
+    it('should reject zero payment amount with BadRequestException', async () => {
+      prisma.creditCardInvoice.findUnique.mockResolvedValue({
+        id: 'inv-1',
+        totalAmount: new Prisma.Decimal(500),
+        paidAmount: new Prisma.Decimal(0),
+        status: InvoiceStatus.CLOSED,
+        creditCard: {
+          id: 'card-1',
+          name: 'Nubank',
+          userId: 'user-1',
+        },
+      });
+      prisma.account.findUnique.mockResolvedValue({
+        id: 'acc-1',
+        userId: 'user-1',
+        deletedAt: null,
+      });
+
+      await expect(
+        service.payInvoice('user-1', 'inv-1', {
+          accountId: 'acc-1',
+          amount: 0,
+        }),
+      ).rejects.toThrow(
+        new BadRequestException('Valor do pagamento deve ser maior que zero'),
+      );
+    });
+
     it('should reject payment if invoice belongs to personal card of another user (SEC-CRIT-01)', async () => {
       prisma.creditCardInvoice.findUnique.mockResolvedValue({
         id: 'inv-victim',
@@ -685,10 +945,79 @@ describe('CreditCardsService', () => {
             },
             orderBy: { transactionDate: 'desc' },
           },
+          paymentTransactions: {
+            where: {
+              deletedAt: null,
+            },
+            select: {
+              id: true,
+              amount: true,
+              transactionDate: true,
+              description: true,
+              account: {
+                select: { id: true, name: true },
+              },
+            },
+            orderBy: { transactionDate: 'desc' },
+          },
         },
       });
       expect(result.transactions).toHaveLength(0);
       expect(result.personTotals).toHaveLength(0);
+    });
+
+    it('should return remainingAmount and active payments list in invoice details', async () => {
+      const payDate1 = new Date('2026-12-01T14:30:00Z');
+      const payDate2 = new Date('2026-11-28T10:00:00Z');
+
+      prisma.creditCardInvoice.findUnique.mockResolvedValue({
+        id: 'inv-1',
+        referenceMonth: '2026-12',
+        totalAmount: new Prisma.Decimal(500),
+        paidAmount: new Prisma.Decimal(350),
+        creditCard: {
+          id: 'card-1',
+          userId: 'user-1',
+          familyId: null,
+        },
+        transactions: [],
+        paymentTransactions: [
+          {
+            id: 'pay-tx-2',
+            amount: new Prisma.Decimal(150),
+            transactionDate: payDate1,
+            description: 'Pagamento de Fatura Nubank (2026-12)',
+            account: { id: 'acc-1', name: 'Conta Corrente' },
+          },
+          {
+            id: 'pay-tx-1',
+            amount: new Prisma.Decimal(200),
+            transactionDate: payDate2,
+            description: 'Pagamento de Fatura Nubank (2026-12)',
+            account: { id: 'acc-2', name: 'Poupança' },
+          },
+        ],
+      });
+
+      const result = await service.getInvoiceDetails('user-1', 'inv-1');
+
+      expect(result.remainingAmount).toBe(150);
+      expect(result.payments).toEqual([
+        {
+          id: 'pay-tx-2',
+          amount: 150,
+          paymentDate: payDate1,
+          accountName: 'Conta Corrente',
+          description: 'Pagamento de Fatura Nubank (2026-12)',
+        },
+        {
+          id: 'pay-tx-1',
+          amount: 200,
+          paymentDate: payDate2,
+          accountName: 'Poupança',
+          description: 'Pagamento de Fatura Nubank (2026-12)',
+        },
+      ]);
     });
   });
 
