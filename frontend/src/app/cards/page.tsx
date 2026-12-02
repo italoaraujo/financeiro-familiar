@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import AppShell from '../../components/layout/AppShell';
 import { useAuth } from '../../context/AuthContext';
 import { apiRequest } from '../../lib/api';
-import { formatCurrency, formatDate } from '../../lib/formatters';
+import { formatCurrency, formatDate, formatDateTime } from '../../lib/formatters';
 import {
   Plus,
   CreditCard as CardIcon,
@@ -19,6 +19,8 @@ import {
   Archive,
   ArchiveRestore,
   Star,
+  CheckCircle2,
+  Clock,
 } from 'lucide-react';
 import { Modal } from '../../components/ui/Modal';
 
@@ -51,6 +53,16 @@ function renderInvoiceStatusBadge(status: string) {
       {config.label}
     </span>
   );
+}
+
+function getCurrentLocalDateAndTime() {
+  const now = new Date();
+  const yyyy = now.getFullYear();
+  const mm = String(now.getMonth() + 1).padStart(2, '0');
+  const dd = String(now.getDate()).padStart(2, '0');
+  const hh = String(now.getHours()).padStart(2, '0');
+  const min = String(now.getMinutes()).padStart(2, '0');
+  return { date: `${yyyy}-${mm}-${dd}`, time: `${hh}:${min}` };
 }
 
 export default function CreditCardsPage() {
@@ -90,6 +102,8 @@ export default function CreditCardsPage() {
   // Pay Invoice Form
   const [paymentAccountId, setPaymentAccountId] = useState('');
   const [paymentAmount, setPaymentAmount] = useState('');
+  const [paymentDate, setPaymentDate] = useState('');
+  const [paymentTime, setPaymentTime] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   const loadData = async () => {
@@ -239,9 +253,21 @@ export default function CreditCardsPage() {
     }
   };
 
+  const payModalTotal = Number(selectedInvoice?.totalAmount || 0);
+  const payModalPaid = Number(selectedInvoice?.paidAmount || 0);
+  const payModalRemaining = Math.max(0, Number((payModalTotal - payModalPaid).toFixed(2)));
+  const parsedPayAmount = parseFloat(paymentAmount);
+  const isNonPositiveAmount =
+    paymentAmount.trim() !== '' && !isNaN(parsedPayAmount) && parsedPayAmount <= 0;
+  const isPayAmountInvalid = isNaN(parsedPayAmount) || parsedPayAmount <= 0;
+  const exceedsRemaining =
+    !isNaN(parsedPayAmount) &&
+    Math.round(parsedPayAmount * 100) > Math.round(payModalRemaining * 100);
+  const hasPayAmountError = exceedsRemaining || isNonPositiveAmount;
+
   const handlePayInvoice = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedInvoice) return;
+    if (!selectedInvoice || isPayAmountInvalid || exceedsRemaining) return;
     setSubmitting(true);
 
     try {
@@ -249,13 +275,17 @@ export default function CreditCardsPage() {
         method: 'POST',
         body: JSON.stringify({
           accountId: paymentAccountId,
-          amount: paymentAmount ? parseFloat(paymentAmount) : undefined,
+          amount: parsedPayAmount,
+          paymentDate: paymentDate || undefined,
+          paymentTime: paymentTime || undefined,
         }),
       });
 
       setIsPayModalOpen(false);
       setSelectedInvoice(null);
       setPaymentAmount('');
+      setPaymentDate('');
+      setPaymentTime('');
       loadData();
     } catch (err: any) {
       alert(err.message || 'Erro ao pagar fatura');
@@ -266,8 +296,13 @@ export default function CreditCardsPage() {
 
   const openPayModal = (inv: any) => {
     setSelectedInvoice(inv);
-    const remaining = Number(inv.totalAmount) - Number(inv.paidAmount);
+    const total = Number(inv.totalAmount || 0);
+    const paid = Number(inv.paidAmount || 0);
+    const remaining = Math.max(0, Number((total - paid).toFixed(2)));
+    const { date, time } = getCurrentLocalDateAndTime();
     setPaymentAmount(remaining.toFixed(2));
+    setPaymentDate(date);
+    setPaymentTime(time);
     setIsPayModalOpen(true);
   };
 
@@ -510,6 +545,12 @@ export default function CreditCardsPage() {
                                 <div className="flex items-center justify-between sm:justify-end gap-2 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-700/40 flex-wrap">
                                   <div className="text-left sm:text-right">
                                     <p className="font-bold text-white">{formatCurrency(inv.totalAmount)}</p>
+                                    {Number(inv.paidAmount || 0) > 0 && inv.status !== 'PAID' && (
+                                      <p className="text-[10px] text-emerald-400">
+                                        Pago: {formatCurrency(inv.paidAmount)} • Restam:{' '}
+                                        {formatCurrency(Math.max(0, Number(inv.totalAmount) - Number(inv.paidAmount)))}
+                                      </p>
+                                    )}
                                     <div className="mt-0.5">
                                       {renderInvoiceStatusBadge(inv.status)}
                                     </div>
@@ -793,9 +834,27 @@ export default function CreditCardsPage() {
             </button>
 
             <h2 className="text-lg sm:text-xl font-bold text-white mb-2 pr-6">Liquidação de Fatura</h2>
-            <p className="text-xs text-slate-400 mb-4">
-              Fatura de {selectedInvoice?.referenceMonth} ({formatCurrency(selectedInvoice?.totalAmount)})
+            <p className="text-xs text-slate-400 mb-3">
+              Fatura de {selectedInvoice?.referenceMonth}
             </p>
+
+            {/* Invoice Summary inside Pay Modal */}
+            <div className="bg-slate-800/60 border border-slate-700/60 rounded-xl p-3 mb-4 space-y-1.5 text-xs">
+              <div className="flex items-center justify-between">
+                <span className="text-slate-400">Valor Total da Fatura</span>
+                <span className="font-semibold text-white">{formatCurrency(payModalTotal)}</span>
+              </div>
+              {payModalPaid > 0 && (
+                <div className="flex items-center justify-between">
+                  <span className="text-slate-400">Valor Já Pago</span>
+                  <span className="font-semibold text-emerald-400">{formatCurrency(payModalPaid)}</span>
+                </div>
+              )}
+              <div className="flex items-center justify-between pt-1 border-t border-slate-700/50">
+                <span className="text-slate-300 font-medium">Falta Pagar</span>
+                <span className="font-bold text-amber-400">{formatCurrency(payModalRemaining)}</span>
+              </div>
+            </div>
 
             <form onSubmit={handlePayInvoice} className="space-y-3.5 sm:space-y-4">
               <div>
@@ -814,6 +873,33 @@ export default function CreditCardsPage() {
                 </select>
               </div>
 
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
+                <div className="min-w-0">
+                  <label className="block text-xs font-semibold uppercase text-slate-400 mb-1">
+                    Data do Pagamento *
+                  </label>
+                  <input
+                    type="date"
+                    required
+                    value={paymentDate}
+                    onChange={(e) => setPaymentDate(e.target.value)}
+                    className="w-full max-w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2 text-xs sm:text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer"
+                  />
+                </div>
+                <div className="min-w-0">
+                  <label className="block text-xs font-semibold uppercase text-slate-400 mb-1">
+                    Horário *
+                  </label>
+                  <input
+                    type="time"
+                    required
+                    value={paymentTime}
+                    onChange={(e) => setPaymentTime(e.target.value)}
+                    className="w-full max-w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2 text-xs sm:text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer"
+                  />
+                </div>
+              </div>
+
               <div>
                 <label className="block text-xs font-semibold uppercase text-slate-400 mb-1">Valor do Pagamento (R$) *</label>
                 <input
@@ -821,16 +907,30 @@ export default function CreditCardsPage() {
                   step="0.01"
                   required
                   min="0.01"
+                  max={payModalRemaining.toFixed(2)}
                   value={paymentAmount}
                   onChange={(e) => setPaymentAmount(e.target.value)}
-                  className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2 text-xs sm:text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  className={`w-full bg-slate-800 border rounded-xl px-3.5 py-2 text-xs sm:text-sm text-white focus:outline-none focus:ring-2 ${
+                    hasPayAmountError
+                      ? 'border-rose-500 focus:ring-rose-500'
+                      : 'border-slate-700 focus:ring-emerald-500'
+                  }`}
                 />
+                {exceedsRemaining ? (
+                  <p className="mt-1.5 text-xs text-rose-400">
+                    O valor informado não pode exceder o restante da fatura ({formatCurrency(payModalRemaining)}).
+                  </p>
+                ) : isNonPositiveAmount ? (
+                  <p className="mt-1.5 text-xs text-rose-400">
+                    O valor do pagamento deve ser maior que zero.
+                  </p>
+                ) : null}
               </div>
 
               <button
                 type="submit"
-                disabled={submitting}
-                className="w-full mt-4 bg-gradient-to-r from-purple-500 to-indigo-500 hover:from-purple-600 hover:to-indigo-600 text-white font-bold py-2.5 sm:py-3 px-4 rounded-xl shadow-lg shadow-purple-500/20 transition-all disabled:opacity-50 text-xs sm:text-sm"
+                disabled={submitting || isPayAmountInvalid || exceedsRemaining}
+                className="w-full mt-4 bg-gradient-to-r from-purple-500 to-indigo-500 hover:from-purple-600 hover:to-indigo-600 text-white font-bold py-2.5 sm:py-3 px-4 rounded-xl shadow-lg shadow-purple-500/20 transition-all disabled:opacity-50 disabled:cursor-not-allowed text-xs sm:text-sm"
               >
                 {submitting ? 'Confirmando pagamento...' : 'Efetivar Pagamento da Fatura'}
               </button>
@@ -868,21 +968,103 @@ export default function CreditCardsPage() {
               </div>
             ) : (
               <div className="space-y-5">
-                {/* Total Card */}
-                <div className="bg-slate-800/60 border border-slate-700/60 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                {/* Summary Card */}
+                {(() => {
+                  const totalAmt = Number(selectedInvoiceDetails?.totalAmount || 0);
+                  const paidAmt = Number(selectedInvoiceDetails?.paidAmount || 0);
+                  const remainingAmt =
+                    selectedInvoiceDetails?.remainingAmount !== undefined
+                      ? Number(selectedInvoiceDetails.remainingAmount)
+                      : Math.max(0, totalAmt - paidAmt);
+
+                  return (
+                    <div className="bg-slate-800/60 border border-slate-700/60 rounded-xl p-4 space-y-3">
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div>
+                          <span className="text-xs text-slate-400 font-medium">Valor Total da Fatura</span>
+                          <div className="text-xl sm:text-2xl font-bold text-white">
+                            {formatCurrency(totalAmt)}
+                          </div>
+                        </div>
+                        <div>
+                          <span className="text-xs text-slate-400 font-medium">Valor Já Pago</span>
+                          <div className={`text-xl sm:text-2xl font-bold ${paidAmt > 0 ? 'text-emerald-400' : 'text-slate-300'}`}>
+                            {formatCurrency(paidAmt)}
+                          </div>
+                        </div>
+                        <div>
+                          <span className="text-xs text-slate-400 font-medium">Falta Pagar</span>
+                          <div className={`text-xl sm:text-2xl font-bold ${remainingAmt > 0 ? 'text-amber-400' : 'text-emerald-400'}`}>
+                            {formatCurrency(remainingAmt)}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="pt-2.5 border-t border-slate-700/50 flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-xs text-slate-400">
+                        <span>
+                          Limite do Cartão:{' '}
+                          <strong className="text-slate-200">
+                            {formatCurrency(selectedInvoiceDetails?.creditCard?.creditLimit || 0)}
+                          </strong>
+                        </span>
+                        {selectedInvoiceDetails?.paidAt && (
+                          <span className="text-emerald-400 font-medium">
+                            Quitada em {formatDateTime(selectedInvoiceDetails.paidAt)}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })()}
+
+                {/* Payments History */}
+                {((selectedInvoiceDetails?.payments && selectedInvoiceDetails.payments.length > 0) ||
+                  Number(selectedInvoiceDetails?.paidAmount || 0) > 0) && (
                   <div>
-                    <span className="text-xs text-slate-400 font-medium">Valor Total da Fatura</span>
-                    <div className="text-2xl font-bold text-white">
-                      {formatCurrency(selectedInvoiceDetails?.totalAmount || 0)}
-                    </div>
+                    <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2.5 flex items-center gap-1.5">
+                      <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
+                      <span>Pagamentos Realizados ({selectedInvoiceDetails?.payments?.length || 0})</span>
+                    </h3>
+
+                    {selectedInvoiceDetails?.payments && selectedInvoiceDetails.payments.length > 0 ? (
+                      <div className="divide-y divide-slate-800/80 border border-slate-800 rounded-xl overflow-hidden">
+                        {selectedInvoiceDetails.payments.map((payment: any) => (
+                          <div
+                            key={payment.id}
+                            className="p-3 bg-slate-800/30 flex items-center justify-between gap-3 text-xs"
+                          >
+                            <div className="min-w-0 space-y-0.5">
+                              <div className="flex items-center gap-2 text-white font-medium">
+                                <Clock className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
+                                <span>{formatDateTime(payment.paymentDate)}</span>
+                              </div>
+                              {payment.accountName && (
+                                <p className="text-[11px] text-slate-400 truncate">
+                                  Conta debitada: {payment.accountName}
+                                </p>
+                              )}
+                            </div>
+                            <div className="font-bold text-emerald-400 whitespace-nowrap text-right">
+                              {formatCurrency(payment.amount)}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="p-3 bg-slate-800/30 border border-slate-800 rounded-xl flex items-center justify-between text-xs">
+                        <span className="text-slate-300">
+                          Total pago{' '}
+                          {selectedInvoiceDetails?.paidAt
+                            ? `em ${formatDateTime(selectedInvoiceDetails.paidAt)}`
+                            : ''}
+                        </span>
+                        <span className="font-bold text-emerald-400">
+                          {formatCurrency(selectedInvoiceDetails?.paidAmount || 0)}
+                        </span>
+                      </div>
+                    )}
                   </div>
-                  <div className="text-left sm:text-right">
-                    <span className="text-xs text-slate-400 font-medium">Limite do Cartão</span>
-                    <div className="text-sm font-semibold text-slate-300">
-                      {formatCurrency(selectedInvoiceDetails?.creditCard?.creditLimit || 0)}
-                    </div>
-                  </div>
-                </div>
+                )}
 
                 {/* Breakdown by Person */}
                 {selectedInvoiceDetails?.personTotals && selectedInvoiceDetails.personTotals.length > 0 && (

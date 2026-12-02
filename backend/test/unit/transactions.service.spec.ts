@@ -474,6 +474,144 @@ describe('TransactionsService', () => {
       );
     });
 
+    it('should revert account balance and reopen CLOSED invoice when deleting a full payment transaction', async () => {
+      const pastClosingDate = new Date(Date.now() - 86400000);
+      prisma.transaction.findUnique.mockResolvedValue({
+        id: 'tx-pay-closed',
+        userId: 'user-1',
+        type: TransactionType.EXPENSE,
+        amount: new Prisma.Decimal(500),
+        status: TransactionStatus.COMPLETED,
+        accountId: 'acc-1',
+        paidInvoiceId: 'inv-closed',
+        deletedAt: null,
+        paidInvoice: {
+          id: 'inv-closed',
+          totalAmount: new Prisma.Decimal(500),
+          paidAmount: new Prisma.Decimal(500),
+          status: InvoiceStatus.PAID,
+          closingDate: pastClosingDate,
+          paidAt: new Date(),
+        },
+      });
+
+      const result = await service.remove('user-1', 'tx-pay-closed');
+
+      expect(result.message).toBe('Transação excluída e saldo estornado com sucesso');
+      expect(prisma.account.update).toHaveBeenCalledWith({
+        where: { id: 'acc-1' },
+        data: { currentBalance: { increment: new Prisma.Decimal(500) } },
+      });
+      expect(prisma.creditCardInvoice.update).toHaveBeenCalledWith({
+        where: { id: 'inv-closed' },
+        data: {
+          paidAmount: new Prisma.Decimal(0),
+          status: InvoiceStatus.CLOSED,
+          paidAt: null,
+        },
+      });
+      expect(prisma.transaction.update).toHaveBeenCalledWith({
+        where: { id: 'tx-pay-closed' },
+        data: { deletedAt: expect.any(Date) },
+      });
+    });
+
+    it('should revert account balance and reopen OPEN invoice when closingDate is in the future', async () => {
+      const futureClosingDate = new Date(Date.now() + 7 * 86400000);
+      prisma.transaction.findUnique.mockResolvedValue({
+        id: 'tx-pay-open',
+        userId: 'user-1',
+        type: TransactionType.EXPENSE,
+        amount: new Prisma.Decimal(300),
+        status: TransactionStatus.COMPLETED,
+        accountId: 'acc-1',
+        paidInvoiceId: 'inv-open',
+        deletedAt: null,
+        paidInvoice: {
+          id: 'inv-open',
+          totalAmount: new Prisma.Decimal(300),
+          paidAmount: new Prisma.Decimal(300),
+          status: InvoiceStatus.PAID,
+          closingDate: futureClosingDate,
+          paidAt: new Date(),
+        },
+      });
+
+      await service.remove('user-1', 'tx-pay-open');
+
+      expect(prisma.creditCardInvoice.update).toHaveBeenCalledWith({
+        where: { id: 'inv-open' },
+        data: {
+          paidAmount: new Prisma.Decimal(0),
+          status: InvoiceStatus.OPEN,
+          paidAt: null,
+        },
+      });
+    });
+
+    it('should keep invoice PAID and preserve paidAt when remaining paidAmount still covers totalAmount', async () => {
+      const existingPaidAt = new Date('2026-11-20T10:00:00Z');
+      prisma.transaction.findUnique.mockResolvedValue({
+        id: 'tx-pay-extra',
+        userId: 'user-1',
+        type: TransactionType.EXPENSE,
+        amount: new Prisma.Decimal(100),
+        status: TransactionStatus.COMPLETED,
+        accountId: 'acc-1',
+        paidInvoiceId: 'inv-multi',
+        deletedAt: null,
+        paidInvoice: {
+          id: 'inv-multi',
+          totalAmount: new Prisma.Decimal(500),
+          paidAmount: new Prisma.Decimal(600),
+          status: InvoiceStatus.PAID,
+          closingDate: new Date(Date.now() - 86400000),
+          paidAt: existingPaidAt,
+        },
+      });
+
+      await service.remove('user-1', 'tx-pay-extra');
+
+      expect(prisma.creditCardInvoice.update).toHaveBeenCalledWith({
+        where: { id: 'inv-multi' },
+        data: {
+          paidAmount: new Prisma.Decimal(500),
+        },
+      });
+    });
+
+    it('should clamp paidAmount to 0.00 if payment amount exceeds current invoice paidAmount', async () => {
+      prisma.transaction.findUnique.mockResolvedValue({
+        id: 'tx-pay-clamp',
+        userId: 'user-1',
+        type: TransactionType.EXPENSE,
+        amount: new Prisma.Decimal(500),
+        status: TransactionStatus.COMPLETED,
+        accountId: 'acc-1',
+        paidInvoiceId: 'inv-clamp',
+        deletedAt: null,
+        paidInvoice: {
+          id: 'inv-clamp',
+          totalAmount: new Prisma.Decimal(500),
+          paidAmount: new Prisma.Decimal(200),
+          status: InvoiceStatus.CLOSED,
+          closingDate: new Date(Date.now() - 86400000),
+          paidAt: null,
+        },
+      });
+
+      await service.remove('user-1', 'tx-pay-clamp');
+
+      expect(prisma.creditCardInvoice.update).toHaveBeenCalledWith({
+        where: { id: 'inv-clamp' },
+        data: {
+          paidAmount: new Prisma.Decimal(0),
+          status: InvoiceStatus.CLOSED,
+          paidAt: null,
+        },
+      });
+    });
+
     it('should soft delete transfer transaction and revert both accounts', async () => {
       prisma.transaction.findUnique.mockResolvedValue({
         id: 'tx-4',
