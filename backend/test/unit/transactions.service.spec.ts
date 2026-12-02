@@ -53,12 +53,15 @@ describe('TransactionsService', () => {
         create: jest.fn(),
         findUnique: jest.fn(),
         update: jest.fn(),
+        updateMany: jest.fn(),
         delete: jest.fn(),
         count: jest.fn(),
         findMany: jest.fn(),
+        groupBy: jest.fn(),
       },
       transactionTag: {
         create: jest.fn(),
+        deleteMany: jest.fn(),
       },
       familyMember: {
         findUnique: jest.fn(),
@@ -248,8 +251,10 @@ describe('TransactionsService', () => {
         1,
         expect.objectContaining({
           data: expect.objectContaining({
+            description: 'Tênis Pedro',
             personId: 'person-child',
             installmentNumber: 1,
+            totalInstallments: 3,
           }),
         }),
       );
@@ -257,11 +262,42 @@ describe('TransactionsService', () => {
         3,
         expect.objectContaining({
           data: expect.objectContaining({
+            description: 'Tênis Pedro',
             personId: 'person-child',
             installmentNumber: 3,
+            totalInstallments: 3,
           }),
         }),
       );
+    });
+
+    it('should persist clean description without installment suffix (i/N) across all installments', async () => {
+      creditCardsService.determineInvoiceForDate.mockResolvedValue({ id: 'inv-month' });
+      prisma.transaction.create.mockResolvedValue({ id: 'tx-inst-1' });
+
+      await service.create('user-1', {
+        type: TransactionType.EXPENSE,
+        amount: 500,
+        totalInstallments: 5,
+        description: 'Seguro carro',
+        transactionDate: '2026-11-17',
+        categoryId: 'cat-seguro',
+        creditCardId: 'card-1',
+      });
+
+      expect(prisma.transaction.create).toHaveBeenCalledTimes(5);
+      for (let i = 1; i <= 5; i++) {
+        expect(prisma.transaction.create).toHaveBeenNthCalledWith(
+          i,
+          expect.objectContaining({
+            data: expect.objectContaining({
+              description: 'Seguro carro',
+              installmentNumber: i,
+              totalInstallments: 5,
+            }),
+          }),
+        );
+      }
     });
 
     it('should reject transaction creation when totalInstallments exceeds 72 (SEC-HIGH-02)', async () => {
@@ -436,6 +472,144 @@ describe('TransactionsService', () => {
           'Não é possível excluir lançamentos de faturas que já foram pagas',
         ),
       );
+    });
+
+    it('should revert account balance and reopen CLOSED invoice when deleting a full payment transaction', async () => {
+      const pastClosingDate = new Date(Date.now() - 86400000);
+      prisma.transaction.findUnique.mockResolvedValue({
+        id: 'tx-pay-closed',
+        userId: 'user-1',
+        type: TransactionType.EXPENSE,
+        amount: new Prisma.Decimal(500),
+        status: TransactionStatus.COMPLETED,
+        accountId: 'acc-1',
+        paidInvoiceId: 'inv-closed',
+        deletedAt: null,
+        paidInvoice: {
+          id: 'inv-closed',
+          totalAmount: new Prisma.Decimal(500),
+          paidAmount: new Prisma.Decimal(500),
+          status: InvoiceStatus.PAID,
+          closingDate: pastClosingDate,
+          paidAt: new Date(),
+        },
+      });
+
+      const result = await service.remove('user-1', 'tx-pay-closed');
+
+      expect(result.message).toBe('Transação excluída e saldo estornado com sucesso');
+      expect(prisma.account.update).toHaveBeenCalledWith({
+        where: { id: 'acc-1' },
+        data: { currentBalance: { increment: new Prisma.Decimal(500) } },
+      });
+      expect(prisma.creditCardInvoice.update).toHaveBeenCalledWith({
+        where: { id: 'inv-closed' },
+        data: {
+          paidAmount: new Prisma.Decimal(0),
+          status: InvoiceStatus.CLOSED,
+          paidAt: null,
+        },
+      });
+      expect(prisma.transaction.update).toHaveBeenCalledWith({
+        where: { id: 'tx-pay-closed' },
+        data: { deletedAt: expect.any(Date) },
+      });
+    });
+
+    it('should revert account balance and reopen OPEN invoice when closingDate is in the future', async () => {
+      const futureClosingDate = new Date(Date.now() + 7 * 86400000);
+      prisma.transaction.findUnique.mockResolvedValue({
+        id: 'tx-pay-open',
+        userId: 'user-1',
+        type: TransactionType.EXPENSE,
+        amount: new Prisma.Decimal(300),
+        status: TransactionStatus.COMPLETED,
+        accountId: 'acc-1',
+        paidInvoiceId: 'inv-open',
+        deletedAt: null,
+        paidInvoice: {
+          id: 'inv-open',
+          totalAmount: new Prisma.Decimal(300),
+          paidAmount: new Prisma.Decimal(300),
+          status: InvoiceStatus.PAID,
+          closingDate: futureClosingDate,
+          paidAt: new Date(),
+        },
+      });
+
+      await service.remove('user-1', 'tx-pay-open');
+
+      expect(prisma.creditCardInvoice.update).toHaveBeenCalledWith({
+        where: { id: 'inv-open' },
+        data: {
+          paidAmount: new Prisma.Decimal(0),
+          status: InvoiceStatus.OPEN,
+          paidAt: null,
+        },
+      });
+    });
+
+    it('should keep invoice PAID and preserve paidAt when remaining paidAmount still covers totalAmount', async () => {
+      const existingPaidAt = new Date('2026-11-20T10:00:00Z');
+      prisma.transaction.findUnique.mockResolvedValue({
+        id: 'tx-pay-extra',
+        userId: 'user-1',
+        type: TransactionType.EXPENSE,
+        amount: new Prisma.Decimal(100),
+        status: TransactionStatus.COMPLETED,
+        accountId: 'acc-1',
+        paidInvoiceId: 'inv-multi',
+        deletedAt: null,
+        paidInvoice: {
+          id: 'inv-multi',
+          totalAmount: new Prisma.Decimal(500),
+          paidAmount: new Prisma.Decimal(600),
+          status: InvoiceStatus.PAID,
+          closingDate: new Date(Date.now() - 86400000),
+          paidAt: existingPaidAt,
+        },
+      });
+
+      await service.remove('user-1', 'tx-pay-extra');
+
+      expect(prisma.creditCardInvoice.update).toHaveBeenCalledWith({
+        where: { id: 'inv-multi' },
+        data: {
+          paidAmount: new Prisma.Decimal(500),
+        },
+      });
+    });
+
+    it('should clamp paidAmount to 0.00 if payment amount exceeds current invoice paidAmount', async () => {
+      prisma.transaction.findUnique.mockResolvedValue({
+        id: 'tx-pay-clamp',
+        userId: 'user-1',
+        type: TransactionType.EXPENSE,
+        amount: new Prisma.Decimal(500),
+        status: TransactionStatus.COMPLETED,
+        accountId: 'acc-1',
+        paidInvoiceId: 'inv-clamp',
+        deletedAt: null,
+        paidInvoice: {
+          id: 'inv-clamp',
+          totalAmount: new Prisma.Decimal(500),
+          paidAmount: new Prisma.Decimal(200),
+          status: InvoiceStatus.CLOSED,
+          closingDate: new Date(Date.now() - 86400000),
+          paidAt: null,
+        },
+      });
+
+      await service.remove('user-1', 'tx-pay-clamp');
+
+      expect(prisma.creditCardInvoice.update).toHaveBeenCalledWith({
+        where: { id: 'inv-clamp' },
+        data: {
+          paidAmount: new Prisma.Decimal(0),
+          status: InvoiceStatus.CLOSED,
+          paidAt: null,
+        },
+      });
     });
 
     it('should soft delete transfer transaction and revert both accounts', async () => {
@@ -1214,6 +1388,463 @@ describe('TransactionsService', () => {
       });
 
       expect(result).toBeDefined();
+    });
+  });
+
+  describe('getDistinctDescriptions (autocomplete)', () => {
+    it('should return distinct descriptions for EXPENSE in personal scope (AUTO-01, AUTO-06)', async () => {
+      prisma.transaction.groupBy.mockResolvedValueOnce([
+        { description: 'Supermercado' },
+        { description: 'Aluguel' },
+      ]);
+
+      const result = await service.getDistinctDescriptions('user-1', {
+        type: TransactionType.EXPENSE,
+      });
+
+      expect(prisma.transaction.groupBy).toHaveBeenCalledWith({
+        by: ['description'],
+        where: {
+          type: TransactionType.EXPENSE,
+          deletedAt: null,
+          description: { not: '' },
+          userId: 'user-1',
+          familyId: null,
+          OR: [{ isPrivate: false }, { userId: 'user-1' }],
+        },
+        _max: { transactionDate: true },
+        orderBy: { _max: { transactionDate: 'desc' } },
+        take: 10,
+      });
+      expect(result).toEqual(['Supermercado', 'Aluguel']);
+    });
+
+    it('should return distinct descriptions for INCOME in personal scope (AUTO-02)', async () => {
+      prisma.transaction.groupBy.mockResolvedValueOnce([
+        { description: 'Salário' },
+        { description: 'Freelance' },
+      ]);
+
+      const result = await service.getDistinctDescriptions('user-1', {
+        type: TransactionType.INCOME,
+      });
+
+      expect(prisma.transaction.groupBy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            type: TransactionType.INCOME,
+          }),
+        }),
+      );
+      expect(result).toEqual(['Salário', 'Freelance']);
+    });
+
+    it('should return distinct descriptions for TRANSFER in personal scope (AUTO-03)', async () => {
+      prisma.transaction.groupBy.mockResolvedValueOnce([
+        { description: 'Reserva de Emergência' },
+      ]);
+
+      const result = await service.getDistinctDescriptions('user-1', {
+        type: TransactionType.TRANSFER,
+      });
+
+      expect(prisma.transaction.groupBy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            type: TransactionType.TRANSFER,
+          }),
+        }),
+      );
+      expect(result).toEqual(['Reserva de Emergência']);
+    });
+
+    it('should filter by search term case-insensitively with trimming (AUTO-01, AUTO-02, AUTO-03)', async () => {
+      prisma.transaction.groupBy.mockResolvedValueOnce([
+        { description: 'Supermercado Dia' },
+      ]);
+
+      const result = await service.getDistinctDescriptions('user-1', {
+        type: TransactionType.EXPENSE,
+        search: '  super  ',
+      });
+
+      expect(prisma.transaction.groupBy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            type: TransactionType.EXPENSE,
+            description: { contains: 'super', mode: 'insensitive' },
+          }),
+        }),
+      );
+      expect(result).toEqual(['Supermercado Dia']);
+    });
+
+    it('should filter by familyId and verify family membership (AUTO-04, AUTO-05)', async () => {
+      prisma.familyMember.findUnique.mockResolvedValueOnce({
+        id: 'member-1',
+        familyId: 'family-1',
+        userId: 'user-1',
+        role: 'MEMBER',
+      });
+      prisma.transaction.groupBy.mockResolvedValueOnce([
+        { description: 'Condomínio Familiar' },
+      ]);
+
+      const result = await service.getDistinctDescriptions('user-1', {
+        type: TransactionType.EXPENSE,
+        familyId: 'family-1',
+      });
+
+      expect(prisma.familyMember.findUnique).toHaveBeenCalledWith({
+        where: { familyId_userId: { familyId: 'family-1', userId: 'user-1' } },
+      });
+      expect(prisma.transaction.groupBy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            type: TransactionType.EXPENSE,
+            familyId: 'family-1',
+            deletedAt: null,
+            OR: [{ isPrivate: false }, { userId: 'user-1' }],
+          }),
+        }),
+      );
+      expect(result).toEqual(['Condomínio Familiar']);
+    });
+
+    it('should throw ForbiddenException if user does not belong to family (AUTO-05)', async () => {
+      prisma.familyMember.findUnique.mockResolvedValueOnce(null);
+
+      await expect(
+        service.getDistinctDescriptions('user-1', {
+          type: TransactionType.EXPENSE,
+          familyId: 'foreign-family',
+        }),
+      ).rejects.toThrow(ForbiddenException);
+    });
+
+    it('should clamp limit between 1 and 20 (AUTO-06, AUTO-12)', async () => {
+      prisma.transaction.groupBy.mockResolvedValueOnce([]);
+
+      await service.getDistinctDescriptions('user-1', {
+        type: TransactionType.EXPENSE,
+        limit: 5,
+      });
+
+      expect(prisma.transaction.groupBy).toHaveBeenCalledWith(
+        expect.objectContaining({ take: 5 }),
+      );
+
+      prisma.transaction.groupBy.mockResolvedValueOnce([]);
+
+      await service.getDistinctDescriptions('user-1', {
+        type: TransactionType.EXPENSE,
+        limit: 100, // deve ser truncado para 20
+      });
+
+      expect(prisma.transaction.groupBy).toHaveBeenCalledWith(
+        expect.objectContaining({ take: 20 }),
+      );
+    });
+  });
+
+  describe('update (only description and tags)', () => {
+    it('should update description and tags without changing account balance or invoice (EDITTX-01)', async () => {
+      const existingTx = {
+        id: 'tx-1',
+        userId: 'user-1',
+        familyId: null,
+        accountId: 'acc-1',
+        categoryId: 'cat-1',
+        type: TransactionType.EXPENSE,
+        amount: new Prisma.Decimal(150),
+        description: 'Mercado Antigo',
+        isPrivate: false,
+        installmentGroupId: null,
+        deletedAt: null,
+      };
+
+      prisma.transaction.findUnique
+        .mockResolvedValueOnce(existingTx)
+        .mockResolvedValueOnce({
+          ...existingTx,
+          description: 'Supermercado Novo',
+          tags: [
+            { tag: { id: 'tag-1', name: 'mercado', color: '#10b981' } },
+            { tag: { id: 'tag-2', name: 'casa', color: '#3b82f6' } },
+          ],
+        });
+
+      tagsService.findOrCreateMany.mockResolvedValueOnce([
+        { id: 'tag-1', name: 'mercado', color: '#10b981' },
+        { id: 'tag-2', name: 'casa', color: '#3b82f6' },
+      ]);
+
+      const result = await service.update('user-1', 'tx-1', {
+        description: '  Supermercado Novo  ',
+        tags: ['mercado', 'casa'],
+      });
+
+      expect(prisma.transaction.updateMany).toHaveBeenCalledWith({
+        where: { id: { in: ['tx-1'] } },
+        data: { description: 'Supermercado Novo' },
+      });
+      expect(tagsService.findOrCreateMany).toHaveBeenCalledWith(
+        'user-1',
+        null,
+        ['mercado', 'casa'],
+        prisma,
+      );
+      expect(prisma.transactionTag.deleteMany).toHaveBeenCalledWith({
+        where: { transactionId: { in: ['tx-1'] } },
+      });
+      expect(prisma.transactionTag.create).toHaveBeenCalledTimes(2);
+      expect(prisma.transactionTag.create).toHaveBeenNthCalledWith(1, {
+        data: { transactionId: 'tx-1', tagId: 'tag-1' },
+      });
+      expect(prisma.transactionTag.create).toHaveBeenNthCalledWith(2, {
+        data: { transactionId: 'tx-1', tagId: 'tag-2' },
+      });
+      expect(prisma.account.update).not.toHaveBeenCalled();
+      expect(prisma.creditCardInvoice.update).not.toHaveBeenCalled();
+      expect(result.description).toBe('Supermercado Novo');
+      expect(result.tags).toEqual([
+        { id: 'tag-1', name: 'mercado', color: '#10b981' },
+        { id: 'tag-2', name: 'casa', color: '#3b82f6' },
+      ]);
+    });
+
+    it('should propagate description and tags to all active installments sharing installmentGroupId (EDITTX-02)', async () => {
+      const existingTx = {
+        id: 'tx-inst-1',
+        userId: 'user-1',
+        familyId: 'fam-1',
+        creditCardId: 'card-1',
+        invoiceId: 'inv-1',
+        type: TransactionType.EXPENSE,
+        amount: new Prisma.Decimal(100),
+        description: 'Notebook',
+        isPrivate: false,
+        installmentGroupId: 'group-123',
+        deletedAt: null,
+      };
+
+      prisma.familyMember.findUnique.mockResolvedValueOnce({
+        id: 'mem-1',
+        familyId: 'fam-1',
+        userId: 'user-1',
+        role: 'MEMBER',
+      });
+      prisma.transaction.findUnique
+        .mockResolvedValueOnce(existingTx)
+        .mockResolvedValueOnce({
+          ...existingTx,
+          description: 'Notebook Trabalho',
+          tags: [{ tag: { id: 'tag-work', name: 'trabalho', color: '#8b5cf6' } }],
+        });
+      prisma.transaction.findMany.mockResolvedValueOnce([
+        { id: 'tx-inst-1' },
+        { id: 'tx-inst-2' },
+        { id: 'tx-inst-3' },
+      ]);
+      tagsService.findOrCreateMany.mockResolvedValueOnce([
+        { id: 'tag-work', name: 'trabalho', color: '#8b5cf6' },
+      ]);
+
+      const result = await service.update('user-1', 'tx-inst-1', {
+        description: 'Notebook Trabalho',
+        tags: ['trabalho'],
+      });
+
+      expect(prisma.transaction.findMany).toHaveBeenCalledWith({
+        where: { installmentGroupId: 'group-123', deletedAt: null },
+        select: { id: true },
+      });
+      expect(prisma.transaction.updateMany).toHaveBeenCalledWith({
+        where: { id: { in: ['tx-inst-1', 'tx-inst-2', 'tx-inst-3'] } },
+        data: { description: 'Notebook Trabalho' },
+      });
+      expect(prisma.transactionTag.deleteMany).toHaveBeenCalledWith({
+        where: { transactionId: { in: ['tx-inst-1', 'tx-inst-2', 'tx-inst-3'] } },
+      });
+      expect(prisma.transactionTag.create).toHaveBeenCalledTimes(3);
+      expect(prisma.transactionTag.create).toHaveBeenNthCalledWith(1, {
+        data: { transactionId: 'tx-inst-1', tagId: 'tag-work' },
+      });
+      expect(prisma.transactionTag.create).toHaveBeenNthCalledWith(3, {
+        data: { transactionId: 'tx-inst-3', tagId: 'tag-work' },
+      });
+      expect(result.tags).toEqual([
+        { id: 'tag-work', name: 'trabalho', color: '#8b5cf6' },
+      ]);
+    });
+
+    it('should clear all tags when tags array is empty (Edge Case)', async () => {
+      const existingTx = {
+        id: 'tx-clear',
+        userId: 'user-1',
+        familyId: null,
+        type: TransactionType.EXPENSE,
+        description: 'Café',
+        isPrivate: false,
+        installmentGroupId: null,
+        deletedAt: null,
+      };
+
+      prisma.transaction.findUnique
+        .mockResolvedValueOnce(existingTx)
+        .mockResolvedValueOnce({
+          ...existingTx,
+          tags: [],
+        });
+
+      const result = await service.update('user-1', 'tx-clear', {
+        tags: [],
+      });
+
+      expect(tagsService.findOrCreateMany).not.toHaveBeenCalled();
+      expect(prisma.transactionTag.deleteMany).toHaveBeenCalledWith({
+        where: { transactionId: { in: ['tx-clear'] } },
+      });
+      expect(prisma.transactionTag.create).not.toHaveBeenCalled();
+      expect(prisma.transaction.updateMany).not.toHaveBeenCalled();
+      expect(result.tags).toEqual([]);
+    });
+
+    it('should allow editing TRANSFER, goal-linked, and PAID invoice transactions (EDITTX-04)', async () => {
+      const paidInvoiceTx = {
+        id: 'tx-paid',
+        userId: 'user-1',
+        familyId: null,
+        creditCardId: 'card-1',
+        invoiceId: 'inv-paid',
+        type: TransactionType.EXPENSE,
+        description: 'Compra fatura paga',
+        isPrivate: false,
+        installmentGroupId: null,
+        deletedAt: null,
+      };
+
+      prisma.transaction.findUnique
+        .mockResolvedValueOnce(paidInvoiceTx)
+        .mockResolvedValueOnce({
+          ...paidInvoiceTx,
+          description: 'Compra fatura paga ajustada',
+          tags: [],
+        });
+
+      const paidResult = await service.update('user-1', 'tx-paid', {
+        description: 'Compra fatura paga ajustada',
+      });
+      expect(paidResult.description).toBe('Compra fatura paga ajustada');
+
+      const transferTx = {
+        id: 'tx-transfer',
+        userId: 'user-1',
+        familyId: null,
+        type: TransactionType.TRANSFER,
+        description: 'Aporte Meta',
+        isPrivate: false,
+        installmentGroupId: null,
+        goalDeposits: [{ id: 'dep-1', goalId: 'goal-1' }],
+        deletedAt: null,
+      };
+
+      prisma.transaction.findUnique
+        .mockResolvedValueOnce(transferTx)
+        .mockResolvedValueOnce({
+          ...transferTx,
+          description: 'Transferência Reserva',
+          tags: [{ tag: { id: 't-res', name: 'reserva', color: '#10b981' } }],
+        });
+      tagsService.findOrCreateMany.mockResolvedValueOnce([
+        { id: 't-res', name: 'reserva', color: '#10b981' },
+      ]);
+
+      const transferResult = await service.update('user-1', 'tx-transfer', {
+        description: 'Transferência Reserva',
+        tags: ['reserva'],
+      });
+      expect(transferResult.description).toBe('Transferência Reserva');
+      expect(transferResult.tags).toEqual([
+        { id: 't-res', name: 'reserva', color: '#10b981' },
+      ]);
+    });
+
+    it('should throw NotFoundException if transaction does not exist or is soft-deleted (EDITTX-03)', async () => {
+      prisma.transaction.findUnique.mockResolvedValueOnce(null);
+      await expect(
+        service.update('user-1', 'tx-missing', { description: 'Teste' }),
+      ).rejects.toThrow(NotFoundException);
+
+      prisma.transaction.findUnique.mockResolvedValueOnce({
+        id: 'tx-deleted',
+        userId: 'user-1',
+        deletedAt: new Date(),
+      });
+      await expect(
+        service.update('user-1', 'tx-deleted', { description: 'Teste' }),
+      ).rejects.toThrow(NotFoundException);
+    });
+
+    it('should throw ForbiddenException for VIEWER, non-owner personal tx, or another user private tx (EDITTX-03)', async () => {
+      // VIEWER in family
+      prisma.transaction.findUnique.mockResolvedValueOnce({
+        id: 'tx-fam',
+        userId: 'owner-1',
+        familyId: 'fam-1',
+        isPrivate: false,
+        deletedAt: null,
+      });
+      prisma.familyMember.findUnique.mockResolvedValueOnce({
+        id: 'mem-viewer',
+        familyId: 'fam-1',
+        userId: 'viewer-1',
+        role: 'VIEWER',
+      });
+
+      await expect(
+        service.update('viewer-1', 'tx-fam', { description: 'Tentativa viewer' }),
+      ).rejects.toThrow(ForbiddenException);
+
+      // Personal transaction belonging to another user
+      prisma.transaction.findUnique.mockResolvedValueOnce({
+        id: 'tx-other',
+        userId: 'owner-1',
+        familyId: null,
+        isPrivate: false,
+        deletedAt: null,
+      });
+
+      await expect(
+        service.update('attacker-1', 'tx-other', { description: 'IDOR' }),
+      ).rejects.toThrow(ForbiddenException);
+
+      // Private family transaction belonging to another user (even if caller is ADMIN in the family)
+      prisma.transaction.findUnique.mockResolvedValueOnce({
+        id: 'tx-priv',
+        userId: 'owner-1',
+        familyId: 'fam-1',
+        isPrivate: true,
+        deletedAt: null,
+      });
+      prisma.familyMember.findUnique.mockResolvedValueOnce({
+        id: 'mem-admin',
+        familyId: 'fam-1',
+        userId: 'admin-2',
+        role: 'ADMIN',
+      });
+
+      await expect(
+        service.update('admin-2', 'tx-priv', { description: 'Espionar' }),
+      ).rejects.toThrow(new ForbiddenException('Apenas o autor pode editar um lançamento privado'));
+      expect(prisma.transaction.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('should throw BadRequestException when description is whitespace-only (Edge Case)', async () => {
+      await expect(
+        service.update('user-1', 'tx-1', { description: '   ' }),
+      ).rejects.toThrow(BadRequestException);
+      expect(prisma.transaction.updateMany).not.toHaveBeenCalled();
     });
   });
 });

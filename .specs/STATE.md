@@ -226,23 +226,55 @@
 - **Date**: 2026-10-16
 - **Status**: active
 
+### AD-029
+- **Decision**: Expor endpoint `PUT /transactions/:id` com DTO dedicado (`UpdateTransactionDto`) permitindo exclusivamente a alteração de `description` e `tags`, com rejeição estrita via `ValidationPipe({ whitelist: true, forbidNonWhitelisted: true })` para qualquer outro campo, propagação automática da edição para todas as parcelas ativas (`deletedAt: null`) vinculadas ao mesmo `installmentGroupId`, permissão de edição em transferências, metas e faturas `CLOSED`/`PAID` (sem alterar saldos), respeito ao bloqueio de perfil `VIEWER` e privacidade (`isPrivate`), e modal dedicado em `/transactions` exibindo todos os demais campos visíveis em modo somente leitura com badge `Imutável`.
+- **Reason**: Permite corrigir descrição e tags no extrato sem comprometer a conciliação contábil de saldos bancários, limites de cartão de crédito, faturas fechadas/pagas ou cofrinhos.
+- **Trade-off**: Alterações de descrição ou tags em compras parceladas atualizam todas as parcelas da compra de forma unificada.
+- **Scope**: `backend/src/modules/transactions/` (`UpdateTransactionDto`, `TransactionsService.update`, `TransactionsController.update`), testes unitários (`dto-maxlength-validation.spec.ts`, `transactions.service.spec.ts`) e `frontend/src/app/transactions/page.tsx`.
+- **Date**: 2026-11-17
+- **Status**: active
+
+### AD-030
+- **Decision**: Adicionar parâmetro opcional `includeArchived=true` em `GET /accounts` mantendo `isArchived: false` como padrão para todas as demais telas, expor o endpoint `PATCH /accounts/:id/unarchive` no `AccountsController`/`AccountsService` (validando `isArchived === true`, existência e RBAC `VIEWER`), e implementar abas de visualização "Ativas" e "Arquivadas" com contadores em `frontend/src/app/accounts/page.tsx` mantendo o "Saldo Total Consolidado" restrito às contas ativas.
+- **Reason**: Permite visualizar e restaurar contas arquivadas sem poluir os seletores de transações, cartões e metas e sem distorcer o saldo consolidado exibido em consistência com o Dashboard.
+- **Trade-off**: A tela `/accounts` passa a carregar todas as contas não excluídas em uma única chamada (`includeArchived=true`), filtrando ativas e arquivadas no cliente.
+- **Scope**: `backend/src/modules/accounts/accounts.service.ts`, `backend/src/modules/accounts/accounts.controller.ts`, `backend/test/unit/accounts.service.spec.ts` e `frontend/src/app/accounts/page.tsx`.
+- **Date**: 2026-11-17
+- **Status**: active
+
+### AD-031
+- **Decision**: Reaproveitar `CreditCard.isActive` (`true` = ativo, `false` = arquivado com `deletedAt: null`), estendendo `GET /credit-cards` com o parâmetro opcional `includeArchived=true` (mantendo `isActive: true` como padrão), expondo os endpoints `PATCH /credit-cards/:id/archive` e `PATCH /credit-cards/:id/unarchive` no `CreditCardsController`/`CreditCardsService`, removendo o checkbox `"Cartão Ativo (exibir no painel)"` e `editIsActive` do modal de edição em `frontend/src/app/cards/page.tsx`, e adicionando abas "Ativos"/"Arquivados" com contadores, selo `Arquivado` e botões `Archive`/`ArchiveRestore` nos cards.
+- **Reason**: Alinha a experiência de arquivamento e desarquivamento de cartões de crédito ao padrão adotado em Contas Bancárias (`/accounts`), sem exigir migração de schema e mantendo `/transactions` exibindo apenas cartões ativos.
+- **Trade-off**: A tela `/cards` passa a carregar cartões ativos e arquivados em uma única chamada (`includeArchived=true`), filtrando no cliente por `isActive`.
+- **Scope**: `backend/src/modules/credit-cards/credit-cards.service.ts`, `backend/src/modules/credit-cards/credit-cards.controller.ts`, `backend/test/unit/credit-cards.service.spec.ts` e `frontend/src/app/cards/page.tsx`.
+- **Date**: 2026-11-18
+- **Status**: active
+
+### AD-032
+- **Decision**: Modelar favoritos individuais por usuário com as tabelas de junção explícitas `UserFavoriteAccount` (`user_favorite_accounts`) e `UserFavoriteCreditCard` (`user_favorite_credit_cards`) usando chave primária composta (`@@id([userId, accountId])` e `@@id([userId, creditCardId])`) e `onDelete: Cascade`. Expor endpoints idempotentes `PATCH /accounts/:id/favorite|unfavorite` e `PATCH /credit-cards/:id/favorite|unfavorite` com bloqueio de perfil `VIEWER` (`AD-014`) e de itens arquivados (`HTTP 400`), enriquecer `GET /accounts`, `GET /accounts/:id`, `GET /credit-cards` e `GET /credit-cards/:id` com `isFavorite: boolean` ordenado por `isFavorite DESC, createdAt DESC`, remover vínculos de favorito atomicamente em `prisma.$transaction` ao arquivar ou excluir (`archive`/`remove`), adicionar botão estrela nos cards ativos de `/accounts` e `/cards` e destacar favoritos no topo com prefixo `"★ "` nos combos de `/transactions`, `/cards` (Liquidação de Fatura) e `/goals` (Nova Meta).
+- **Reason**: Permite que cada membro de um grupo familiar priorize suas próprias contas e cartões mais utilizados nos combos de lançamento sem interferir nos demais membros, preservando integridade referencial, idempotência e consistência de ciclo de vida.
+- **Trade-off**: Introduz uma consulta indexada auxiliar em `user_favorite_accounts`/`user_favorite_credit_cards` nas listagens para preservar as consultas principais `findMany` e evitar vazamento de relações internas no payload JSON.
+- **Scope**: `backend/prisma/schema.prisma`, módulos `accounts` e `credit-cards` (services, controllers e testes unitários), e páginas `/accounts`, `/cards`, `/transactions` e `/goals` no frontend.
+- **Date**: 2026-11-19
+- **Status**: active
+
 ## Current Execution State
 
-- **Active Feature**: `exibicao-versao-sistema`
-- **Total Tasks**: 5
-- **Completed Tasks**: 5 / 5 (100%)
+- **Active Feature**: `favorito-conta-cartao`
+- **Total Tasks**: 9
+- **Completed Tasks**: 9 / 9 (100%)
 - **Status**: **COMPLETE**
-- **Build Status**: Build do Next.js Turbopack 100% limpo, lint aprovado com zero erros, 28 suítes do backend aprovadas (294 testes)
-- **Gates Verified**: `validate_spec.py` (0 errors), `validate_tasks.py` (0 errors), `validate_state.py` (0 errors)
+- **Build Status**: Backend `prisma validate/generate` e `npm run build` limpos; suíte Jest aprovada (32 suites, 398/398 testes, +52 novos); Frontend `npm run lint` (0 erros) e `npm run build` Next.js 16.3.8 Turbopack limpos (13/13 páginas)
+- **Gates Verified**: `validate_spec.py --strict` (0 errors, 0 warnings), `validate_tasks.py` (0 errors), `validate_state.py` (0 errors), Discrimination Sensor (3/3 killed)
 
 ## Handoff
 
-- **Feature**: .specs/features/exibicao-versao-sistema
-- **Phase / Task**: Phase 2 / T5 (All tasks complete)
-- **Completed**: T1 (Injeção de NEXT_PUBLIC_APP_VERSION no Next.js), T2 (Criação de APP_VERSION com fallback), T3 (Exibição da versão no rodapé da Sidebar do AppShell), T4 (Exibição no rodapé da tela de Login), T5 (Exibição no rodapé da tela de Cadastro)
+- **Feature**: .specs/features/favorito-conta-cartao
+- **Phase / Task**: Phase 3 / T9 (All 9 tasks complete & Independent Verifier PASS)
+- **Completed**: T1 (`63acbc8`, Prisma schema), T2 (`856b37d`, `AccountsService` + testes), T3 (`7579c8b`, `AccountsController` + testes), T4 (`c794daf`, `CreditCardsService` + testes), T5 (`a3eae06`, `CreditCardsController` + testes), T6 (`bfe91db`, `/accounts`), T7 (`e1fb521`, `/cards`), T8 (`d17f77f`, `/transactions`), T9 (`2bb2d28`, `/goals`)
 - **In-progress**: None
-- **Next step**: Revisão do usuário e merge para a branch develop conforme autorizado
+- **Next step**: Revisão do usuário e push/merge conforme autorizado
 - **Blockers**: none
 - **Uncommitted files**: none
-- **Branch**: feature/exibicao-versao-sistema
+- **Branch**: favorito_conta_cartao
 

@@ -8,8 +8,10 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { CreditCardsService } from '../credit-cards/credit-cards.service';
 import { TagsService } from '../tags/tags.service';
 import { CreateTransactionDto } from './dto/create-transaction.dto';
+import { UpdateTransactionDto } from './dto/update-transaction.dto';
 import { TransferDto } from './dto/transfer.dto';
 import { FilterTransactionDto } from './dto/filter-transaction.dto';
+import { GetDescriptionsDto } from './dto/get-descriptions.dto';
 import {
   GoalMovementType,
   GoalStatus,
@@ -218,7 +220,7 @@ export class TransactionsService {
               categoryId: dto.categoryId,
               type: TransactionType.EXPENSE,
               amount: instAmount,
-              description: `${dto.description} (${i}/${totalInstallments})`,
+              description: dto.description,
               notes: dto.notes,
               transactionDate: installmentDate,
               status: dto.status || TransactionStatus.COMPLETED,
@@ -526,6 +528,121 @@ export class TransactionsService {
     };
   }
 
+  async update(userId: string, id: string, dto: UpdateTransactionDto) {
+    if (dto.description !== undefined && dto.description.trim().length === 0) {
+      throw new BadRequestException('Descrição é obrigatória');
+    }
+
+    return this.prisma.$transaction(async (tx) => {
+      const transaction = await tx.transaction.findUnique({
+        where: { id },
+      });
+
+      if (!transaction || transaction.deletedAt) {
+        throw new NotFoundException('Transação não encontrada');
+      }
+
+      if (transaction.isPrivate && transaction.userId !== userId) {
+        throw new ForbiddenException('Apenas o autor pode editar um lançamento privado');
+      }
+
+      if (transaction.familyId) {
+        await this.verifyFamilyAccess(userId, transaction.familyId, true);
+      } else if (transaction.userId !== userId) {
+        throw new ForbiddenException('Apenas o autor pode editar este lançamento');
+      }
+
+      let targetIds = [transaction.id];
+      if (transaction.installmentGroupId) {
+        const groupTransactions = await tx.transaction.findMany({
+          where: {
+            installmentGroupId: transaction.installmentGroupId,
+            deletedAt: null,
+          },
+          select: { id: true },
+        });
+        if (groupTransactions.length > 0) {
+          targetIds = groupTransactions.map((item) => item.id);
+        }
+      }
+
+      if (dto.description !== undefined) {
+        await tx.transaction.updateMany({
+          where: { id: { in: targetIds } },
+          data: { description: dto.description.trim() },
+        });
+      }
+
+      if (dto.tags !== undefined) {
+        const resolvedTags =
+          dto.tags.length > 0
+            ? await this.tagsService.findOrCreateMany(
+                userId,
+                transaction.familyId,
+                dto.tags,
+                tx,
+              )
+            : [];
+
+        const uniqueTags = Array.from(
+          new Map(resolvedTags.map((tag: any) => [tag.id, tag])).values(),
+        );
+
+        await tx.transactionTag.deleteMany({
+          where: { transactionId: { in: targetIds } },
+        });
+
+        for (const targetId of targetIds) {
+          for (const tag of uniqueTags) {
+            await tx.transactionTag.create({
+              data: {
+                transactionId: targetId,
+                tagId: tag.id,
+              },
+            });
+          }
+        }
+      }
+
+      const updated = await tx.transaction.findUnique({
+        where: { id },
+        include: {
+          category: true,
+          account: true,
+          destinationAccount: true,
+          creditCard: true,
+          goalDeposits: {
+            select: { id: true, goalId: true },
+          },
+          person: {
+            select: { id: true, name: true, color: true, avatarUrl: true },
+          },
+          user: {
+            select: { id: true, name: true, email: true },
+          },
+          tags: {
+            include: {
+              tag: true,
+            },
+          },
+        },
+      });
+
+      if (!updated) {
+        throw new NotFoundException('Transação não encontrada');
+      }
+
+      const flatTags = (updated as any).tags
+        ? (updated as any).tags.map((tt: any) => tt.tag)
+        : [];
+
+      return {
+        ...updated,
+        tags: flatTags,
+      };
+    });
+  }
+
   async remove(userId: string, id: string) {
     return this.prisma.$transaction(async (tx) => {
       const transaction = await tx.transaction.findUnique({
@@ -534,6 +651,7 @@ export class TransactionsService {
           category: true,
           goalDeposits: true,
           invoice: true,
+          paidInvoice: true,
         },
       });
 
@@ -598,6 +716,46 @@ export class TransactionsService {
             });
           }
         }
+
+        if (transaction.paidInvoiceId && transaction.paidInvoice) {
+          const rawNewPaidAmount = transaction.paidInvoice.paidAmount.minus(transaction.amount);
+          const newPaidAmount = rawNewPaidAmount.lt(0)
+            ? new Prisma.Decimal(0)
+            : rawNewPaidAmount;
+          const isStillPaid =
+            newPaidAmount.gte(transaction.paidInvoice.totalAmount) && newPaidAmount.gt(0);
+
+          if (isStillPaid) {
+            await tx.creditCardInvoice.update({
+              where: { id: transaction.paidInvoice.id },
+              data: { paidAmount: newPaidAmount },
+            });
+          } else {
+            const today = new Date();
+            const endOfToday = new Date(
+              today.getFullYear(),
+              today.getMonth(),
+              today.getDate(),
+              23,
+              59,
+              59,
+              999,
+            );
+            const targetStatus =
+              transaction.paidInvoice.closingDate <= endOfToday
+                ? InvoiceStatus.CLOSED
+                : InvoiceStatus.OPEN;
+
+            await tx.creditCardInvoice.update({
+              where: { id: transaction.paidInvoice.id },
+              data: {
+                paidAmount: newPaidAmount,
+                status: targetStatus,
+                paidAt: null,
+              },
+            });
+          }
+        }
       }
 
       await tx.transaction.update({
@@ -607,6 +765,48 @@ export class TransactionsService {
 
       return { message: 'Transação excluída e saldo estornado com sucesso' };
     });
+  }
+
+  async getDistinctDescriptions(userId: string, dto: GetDescriptionsDto): Promise<string[]> {
+    if (dto.familyId) {
+      await this.verifyFamilyAccess(userId, dto.familyId, false);
+    }
+
+    const where: Prisma.TransactionWhereInput = {
+      type: dto.type,
+      deletedAt: null,
+      description: { not: '' },
+      ...(dto.familyId ? { familyId: dto.familyId } : { userId, familyId: null }),
+      OR: [
+        { isPrivate: false },
+        { userId },
+      ],
+    };
+
+    if (dto.search && dto.search.trim()) {
+      where.description = {
+        contains: dto.search.trim(),
+        mode: 'insensitive',
+      };
+    }
+
+    const limit = Math.min(Math.max(dto.limit || 10, 1), 20);
+
+    const grouped = await this.prisma.transaction.groupBy({
+      by: ['description'],
+      where,
+      _max: {
+        transactionDate: true,
+      },
+      orderBy: {
+        _max: {
+          transactionDate: 'desc',
+        },
+      },
+      take: limit,
+    });
+
+    return grouped.map((item: any) => item.description);
   }
 
   private async verifyFamilyAccess(userId: string, familyId: string, isMutation: boolean = false) {

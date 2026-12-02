@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import AppShell from '../../components/layout/AppShell';
 import { useAuth } from '../../context/AuthContext';
 import { apiRequest } from '../../lib/api';
-import { formatCurrency, formatDate } from '../../lib/formatters';
+import { formatCurrency, formatDate, formatDateTime } from '../../lib/formatters';
 import {
   Plus,
   CreditCard as CardIcon,
@@ -16,6 +16,11 @@ import {
   Pencil,
   Trash2,
   FileText,
+  Archive,
+  ArchiveRestore,
+  Star,
+  CheckCircle2,
+  Clock,
 } from 'lucide-react';
 import { Modal } from '../../components/ui/Modal';
 
@@ -50,11 +55,23 @@ function renderInvoiceStatusBadge(status: string) {
   );
 }
 
+function getCurrentLocalDateAndTime() {
+  const now = new Date();
+  const yyyy = now.getFullYear();
+  const mm = String(now.getMonth() + 1).padStart(2, '0');
+  const dd = String(now.getDate()).padStart(2, '0');
+  const hh = String(now.getHours()).padStart(2, '0');
+  const min = String(now.getMinutes()).padStart(2, '0');
+  return { date: `${yyyy}-${mm}-${dd}`, time: `${hh}:${min}` };
+}
+
 export default function CreditCardsPage() {
   const { user, selectedFamilyId, isViewer } = useAuth();
   const [loading, setLoading] = useState(true);
   const [cards, setCards] = useState<any[]>([]);
   const [accounts, setAccounts] = useState<any[]>([]);
+  const [activeTab, setActiveTab] = useState<'active' | 'archived'>('active');
+  const [togglingFavoriteId, setTogglingFavoriteId] = useState<string | null>(null);
 
   // Modals
   const [isCardModalOpen, setIsCardModalOpen] = useState(false);
@@ -81,24 +98,30 @@ export default function CreditCardsPage() {
   const [editClosingDay, setEditClosingDay] = useState(20);
   const [editDueDay, setEditDueDay] = useState(27);
   const [editColor, setEditColor] = useState('#8b5cf6');
-  const [editIsActive, setEditIsActive] = useState(true);
 
   // Pay Invoice Form
   const [paymentAccountId, setPaymentAccountId] = useState('');
   const [paymentAmount, setPaymentAmount] = useState('');
+  const [paymentDate, setPaymentDate] = useState('');
+  const [paymentTime, setPaymentTime] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   const loadData = async () => {
     setLoading(true);
     try {
-      const params: any = selectedFamilyId ? { familyId: selectedFamilyId } : {};
+      const baseParams: any = selectedFamilyId ? { familyId: selectedFamilyId } : {};
       const [cardsData, accsData] = await Promise.all([
-        apiRequest('/credit-cards', { params }),
-        apiRequest('/accounts', { params }),
+        apiRequest('/credit-cards', {
+          params: {
+            ...baseParams,
+            includeArchived: 'true',
+          },
+        }),
+        apiRequest('/accounts', { params: baseParams }),
       ]);
       setCards(cardsData || []);
       setAccounts(accsData || []);
-      if (accsData && accsData.length > 0) setPaymentAccountId(accsData[0].id);
+      setPaymentAccountId(accsData && accsData.length > 0 ? accsData[0].id : '');
     } catch (err) {
       console.error('Error loading cards data:', err);
     } finally {
@@ -149,7 +172,6 @@ export default function CreditCardsPage() {
     setEditClosingDay(card.closingDay || 20);
     setEditDueDay(card.dueDay || 27);
     setEditColor(card.color || '#8b5cf6');
-    setEditIsActive(card.isActive ?? true);
     setIsEditModalOpen(true);
   };
 
@@ -168,7 +190,6 @@ export default function CreditCardsPage() {
           closingDay: Number(editClosingDay),
           dueDay: Number(editDueDay),
           color: editColor,
-          isActive: editIsActive,
         }),
       });
 
@@ -186,22 +207,67 @@ export default function CreditCardsPage() {
     if (!confirm('Deseja excluir este cartão de crédito? (Apenas permitido se não houver lançamentos vinculados)')) {
       return;
     }
-    setSubmitting(true);
     try {
       await apiRequest(`/credit-cards/${cardId}`, { method: 'DELETE' });
-      setIsEditModalOpen(false);
-      setEditingCard(null);
       loadData();
     } catch (err: any) {
       alert(err.message || 'Erro ao excluir cartão');
-    } finally {
-      setSubmitting(false);
     }
   };
 
+  const handleToggleFavorite = async (card: any) => {
+    setTogglingFavoriteId(card.id);
+    try {
+      await apiRequest(`/credit-cards/${card.id}/${card.isFavorite ? 'unfavorite' : 'favorite'}`, {
+        method: 'PATCH',
+      });
+      await loadData();
+    } catch (err: any) {
+      alert(err.message || 'Erro ao atualizar favorito do cartão');
+    } finally {
+      setTogglingFavoriteId(null);
+    }
+  };
+
+  const handleArchiveCard = async (cardId: string) => {
+    if (!confirm('Deseja arquivar este cartão de crédito? Ele não aparecerá na listagem ativa, mas o histórico e faturas serão preservados.')) {
+      return;
+    }
+    try {
+      await apiRequest(`/credit-cards/${cardId}/archive`, { method: 'PATCH' });
+      loadData();
+    } catch (err: any) {
+      alert(err.message || 'Erro ao arquivar cartão');
+    }
+  };
+
+  const handleUnarchiveCard = async (cardId: string) => {
+    if (!confirm('Deseja desarquivar este cartão de crédito? Ele voltará a aparecer na listagem ativa.')) {
+      return;
+    }
+    try {
+      await apiRequest(`/credit-cards/${cardId}/unarchive`, { method: 'PATCH' });
+      loadData();
+    } catch (err: any) {
+      alert(err.message || 'Erro ao desarquivar cartão');
+    }
+  };
+
+  const payModalTotal = Number(selectedInvoice?.totalAmount || 0);
+  const payModalPaid = Number(selectedInvoice?.paidAmount || 0);
+  const payModalRemaining = Math.max(0, Number((payModalTotal - payModalPaid).toFixed(2)));
+  const parsedPayAmount = parseFloat(paymentAmount);
+  const isNonPositiveAmount =
+    paymentAmount.trim() !== '' && !isNaN(parsedPayAmount) && parsedPayAmount <= 0;
+  const isPayAmountInvalid = isNaN(parsedPayAmount) || parsedPayAmount <= 0;
+  const exceedsRemaining =
+    !isNaN(parsedPayAmount) &&
+    Math.round(parsedPayAmount * 100) > Math.round(payModalRemaining * 100);
+  const hasPayAmountError = exceedsRemaining || isNonPositiveAmount;
+
   const handlePayInvoice = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedInvoice) return;
+    if (!selectedInvoice || isPayAmountInvalid || exceedsRemaining) return;
     setSubmitting(true);
 
     try {
@@ -209,13 +275,17 @@ export default function CreditCardsPage() {
         method: 'POST',
         body: JSON.stringify({
           accountId: paymentAccountId,
-          amount: paymentAmount ? parseFloat(paymentAmount) : undefined,
+          amount: parsedPayAmount,
+          paymentDate: paymentDate || undefined,
+          paymentTime: paymentTime || undefined,
         }),
       });
 
       setIsPayModalOpen(false);
       setSelectedInvoice(null);
       setPaymentAmount('');
+      setPaymentDate('');
+      setPaymentTime('');
       loadData();
     } catch (err: any) {
       alert(err.message || 'Erro ao pagar fatura');
@@ -226,8 +296,13 @@ export default function CreditCardsPage() {
 
   const openPayModal = (inv: any) => {
     setSelectedInvoice(inv);
-    const remaining = Number(inv.totalAmount) - Number(inv.paidAmount);
+    const total = Number(inv.totalAmount || 0);
+    const paid = Number(inv.paidAmount || 0);
+    const remaining = Math.max(0, Number((total - paid).toFixed(2)));
+    const { date, time } = getCurrentLocalDateAndTime();
     setPaymentAmount(remaining.toFixed(2));
+    setPaymentDate(date);
+    setPaymentTime(time);
     setIsPayModalOpen(true);
   };
 
@@ -244,6 +319,10 @@ export default function CreditCardsPage() {
       setLoadingDetails(false);
     }
   };
+
+  const activeCards = cards.filter((c) => c.isActive !== false);
+  const archivedCards = cards.filter((c) => c.isActive === false);
+  const displayedCards = activeTab === 'active' ? activeCards : archivedCards;
 
   return (
     <AppShell>
@@ -268,16 +347,59 @@ export default function CreditCardsPage() {
           )}
         </div>
 
+        {/* Tabs Ativos / Arquivados */}
+        <div className="flex items-center gap-2 border-b border-slate-800 pb-3">
+          <button
+            type="button"
+            onClick={() => setActiveTab('active')}
+            className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all ${
+              activeTab === 'active'
+                ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
+                : 'text-slate-400 hover:text-white hover:bg-slate-900 border border-transparent'
+            }`}
+          >
+            <span>Ativos</span>
+            <span
+              className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
+                activeTab === 'active' ? 'bg-emerald-500/20 text-emerald-300' : 'bg-slate-800 text-slate-400'
+              }`}
+            >
+              {activeCards.length}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('archived')}
+            className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all ${
+              activeTab === 'archived'
+                ? 'bg-amber-500/15 text-amber-400 border border-amber-500/30'
+                : 'text-slate-400 hover:text-white hover:bg-slate-900 border border-transparent'
+            }`}
+          >
+            <span>Arquivados</span>
+            <span
+              className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
+                activeTab === 'archived' ? 'bg-amber-500/20 text-amber-300' : 'bg-slate-800 text-slate-400'
+              }`}
+            >
+              {archivedCards.length}
+            </span>
+          </button>
+        </div>
+
         {/* Cards Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 sm:gap-8">
           {loading ? (
             <div className="col-span-full py-12 text-center text-slate-500 text-xs sm:text-sm">Carregando cartões...</div>
-          ) : cards.length === 0 ? (
+          ) : displayedCards.length === 0 ? (
             <div className="col-span-full py-12 text-center text-slate-500 bg-slate-900/40 border border-slate-800/80 rounded-2xl text-xs sm:text-sm">
-              Nenhum cartão de crédito cadastrado.
+              {activeTab === 'active'
+                ? 'Nenhum cartão de crédito ativo cadastrado.'
+                : 'Nenhum cartão de crédito arquivado no momento.'}
             </div>
           ) : (
-            cards.map((card) => {
+            displayedCards.map((card) => {
               const limit = Number(card.creditLimit || 0);
               const committed = Number(card.committedAmount || 0);
               const available = Number(card.availableLimit || 0);
@@ -286,7 +408,9 @@ export default function CreditCardsPage() {
               return (
                 <div
                   key={card.id}
-                  className="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 sm:p-6 relative flex flex-col justify-between shadow-xl"
+                  className={`bg-slate-900/80 border rounded-2xl p-4 sm:p-6 relative flex flex-col justify-between shadow-xl ${
+                    card.isActive === false ? 'border-amber-500/20 opacity-90' : 'border-slate-800'
+                  }`}
                 >
                   {/* Card Visual Header */}
                   <div>
@@ -299,7 +423,14 @@ export default function CreditCardsPage() {
                           <CardIcon className="h-5 w-5" />
                         </div>
                         <div className="min-w-0">
-                          <h3 className="font-bold text-white text-base sm:text-lg leading-tight truncate">{card.name}</h3>
+                          <div className="flex items-center gap-2">
+                            <h3 className="font-bold text-white text-base sm:text-lg leading-tight truncate">{card.name}</h3>
+                            {card.isActive === false && (
+                              <span className="shrink-0 px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wide bg-amber-500/15 text-amber-400 border border-amber-500/30">
+                                Arquivado
+                              </span>
+                            )}
+                          </div>
                           <span className="text-xs text-slate-400">{card.brand || 'Cartão'}</span>
                         </div>
                       </div>
@@ -310,14 +441,57 @@ export default function CreditCardsPage() {
                           <p>Vencimento: dia <strong className="text-white">{card.dueDay}</strong></p>
                         </div>
                         {!isViewer && (
-                          <button
-                            onClick={() => openEditModal(card)}
-                            className="p-1.5 sm:p-2 rounded-xl text-slate-400 hover:text-white bg-slate-800/80 hover:bg-slate-700 border border-slate-700/60 transition-all shrink-0"
-                            title="Editar Cartão"
-                            aria-label="Editar Cartão"
-                          >
-                            <Pencil className="h-4 w-4" />
-                          </button>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            {card.isActive !== false && (
+                              <button
+                                type="button"
+                                disabled={togglingFavoriteId === card.id}
+                                onClick={() => handleToggleFavorite(card)}
+                                className={`p-1.5 sm:p-2 rounded-xl bg-slate-800/80 hover:bg-slate-700 border border-slate-700/60 transition-all shrink-0 disabled:opacity-50 ${
+                                  card.isFavorite ? 'text-amber-400' : 'text-slate-400 hover:text-amber-400'
+                                }`}
+                                title={card.isFavorite ? 'Remover dos favoritos' : 'Favoritar cartão'}
+                                aria-label={card.isFavorite ? 'Remover dos favoritos' : 'Favoritar cartão'}
+                              >
+                                <Star className={`h-4 w-4 ${card.isFavorite ? 'fill-amber-400' : ''}`} />
+                              </button>
+                            )}
+                            {card.isActive === false ? (
+                              <button
+                                onClick={() => handleUnarchiveCard(card.id)}
+                                className="p-1.5 sm:p-2 rounded-xl text-slate-400 hover:text-emerald-400 bg-slate-800/80 hover:bg-slate-700 border border-slate-700/60 transition-all shrink-0"
+                                title="Desarquivar cartão"
+                                aria-label="Desarquivar cartão"
+                              >
+                                <ArchiveRestore className="h-4 w-4" />
+                              </button>
+                            ) : (
+                              <button
+                                onClick={() => handleArchiveCard(card.id)}
+                                className="p-1.5 sm:p-2 rounded-xl text-slate-400 hover:text-amber-400 bg-slate-800/80 hover:bg-slate-700 border border-slate-700/60 transition-all shrink-0"
+                                title="Arquivar cartão"
+                                aria-label="Arquivar cartão"
+                              >
+                                <Archive className="h-4 w-4" />
+                              </button>
+                            )}
+                            <button
+                              onClick={() => openEditModal(card)}
+                              className="p-1.5 sm:p-2 rounded-xl text-slate-400 hover:text-white bg-slate-800/80 hover:bg-slate-700 border border-slate-700/60 transition-all shrink-0"
+                              title="Editar Cartão"
+                              aria-label="Editar Cartão"
+                            >
+                              <Pencil className="h-4 w-4" />
+                            </button>
+                            <button
+                              onClick={() => handleDeleteCard(card.id)}
+                              className="p-1.5 sm:p-2 rounded-xl text-slate-400 hover:text-rose-400 bg-slate-800/80 hover:bg-slate-700 border border-slate-700/60 transition-all shrink-0"
+                              title="Excluir cartão"
+                              aria-label="Excluir cartão"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          </div>
                         )}
                       </div>
                     </div>
@@ -371,6 +545,12 @@ export default function CreditCardsPage() {
                                 <div className="flex items-center justify-between sm:justify-end gap-2 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-700/40 flex-wrap">
                                   <div className="text-left sm:text-right">
                                     <p className="font-bold text-white">{formatCurrency(inv.totalAmount)}</p>
+                                    {Number(inv.paidAmount || 0) > 0 && inv.status !== 'PAID' && (
+                                      <p className="text-[10px] text-emerald-400">
+                                        Pago: {formatCurrency(inv.paidAmount)} • Restam:{' '}
+                                        {formatCurrency(Math.max(0, Number(inv.totalAmount) - Number(inv.paidAmount)))}
+                                      </p>
+                                    )}
                                     <div className="mt-0.5">
                                       {renderInvoiceStatusBadge(inv.status)}
                                     </div>
@@ -630,37 +810,13 @@ export default function CreditCardsPage() {
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2 pt-1">
-                  <input
-                    type="checkbox"
-                    id="editIsActive"
-                    checked={editIsActive}
-                    onChange={(e) => setEditIsActive(e.target.checked)}
-                    className="h-4 w-4 rounded bg-slate-800 border-slate-700 text-emerald-500 focus:ring-emerald-500 cursor-pointer"
-                  />
-                  <label htmlFor="editIsActive" className="text-xs sm:text-sm text-slate-300 font-medium cursor-pointer">
-                    Cartão Ativo (exibir no painel)
-                  </label>
-                </div>
-
-                <div className="pt-3 flex flex-col sm:flex-row items-center gap-3">
-                  <button
-                    type="button"
-                    onClick={() => handleDeleteCard(editingCard.id)}
-                    className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl border border-rose-500/30 text-rose-400 hover:bg-rose-500/10 text-xs sm:text-sm font-semibold transition-colors"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                    <span>Excluir</span>
-                  </button>
-
-                  <button
-                    type="submit"
-                    disabled={submitting}
-                    className="w-full flex-1 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-slate-950 font-bold py-2.5 sm:py-3 px-4 rounded-xl shadow-lg shadow-emerald-500/20 transition-all disabled:opacity-50 text-xs sm:text-sm"
-                  >
-                    {submitting ? 'Salvando...' : 'Salvar Alterações'}
-                  </button>
-                </div>
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="w-full mt-4 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-slate-950 font-bold py-2.5 sm:py-3 px-4 rounded-xl shadow-lg shadow-emerald-500/20 transition-all disabled:opacity-50 text-xs sm:text-sm"
+                >
+                  {submitting ? 'Salvando...' : 'Salvar Alterações'}
+                </button>
               </form>
             </div>
           )}
@@ -678,9 +834,27 @@ export default function CreditCardsPage() {
             </button>
 
             <h2 className="text-lg sm:text-xl font-bold text-white mb-2 pr-6">Liquidação de Fatura</h2>
-            <p className="text-xs text-slate-400 mb-4">
-              Fatura de {selectedInvoice?.referenceMonth} ({formatCurrency(selectedInvoice?.totalAmount)})
+            <p className="text-xs text-slate-400 mb-3">
+              Fatura de {selectedInvoice?.referenceMonth}
             </p>
+
+            {/* Invoice Summary inside Pay Modal */}
+            <div className="bg-slate-800/60 border border-slate-700/60 rounded-xl p-3 mb-4 space-y-1.5 text-xs">
+              <div className="flex items-center justify-between">
+                <span className="text-slate-400">Valor Total da Fatura</span>
+                <span className="font-semibold text-white">{formatCurrency(payModalTotal)}</span>
+              </div>
+              {payModalPaid > 0 && (
+                <div className="flex items-center justify-between">
+                  <span className="text-slate-400">Valor Já Pago</span>
+                  <span className="font-semibold text-emerald-400">{formatCurrency(payModalPaid)}</span>
+                </div>
+              )}
+              <div className="flex items-center justify-between pt-1 border-t border-slate-700/50">
+                <span className="text-slate-300 font-medium">Falta Pagar</span>
+                <span className="font-bold text-amber-400">{formatCurrency(payModalRemaining)}</span>
+              </div>
+            </div>
 
             <form onSubmit={handlePayInvoice} className="space-y-3.5 sm:space-y-4">
               <div>
@@ -693,10 +867,37 @@ export default function CreditCardsPage() {
                 >
                   {accounts.map((acc) => (
                     <option key={acc.id} value={acc.id}>
-                      {acc.name} ({formatCurrency(acc.currentBalance)})
+                      {acc.isFavorite ? '★ ' : ''}{acc.name} ({formatCurrency(acc.currentBalance)})
                     </option>
                   ))}
                 </select>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
+                <div className="min-w-0">
+                  <label className="block text-xs font-semibold uppercase text-slate-400 mb-1">
+                    Data do Pagamento *
+                  </label>
+                  <input
+                    type="date"
+                    required
+                    value={paymentDate}
+                    onChange={(e) => setPaymentDate(e.target.value)}
+                    className="w-full max-w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2 text-xs sm:text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer"
+                  />
+                </div>
+                <div className="min-w-0">
+                  <label className="block text-xs font-semibold uppercase text-slate-400 mb-1">
+                    Horário *
+                  </label>
+                  <input
+                    type="time"
+                    required
+                    value={paymentTime}
+                    onChange={(e) => setPaymentTime(e.target.value)}
+                    className="w-full max-w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2 text-xs sm:text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer"
+                  />
+                </div>
               </div>
 
               <div>
@@ -706,16 +907,30 @@ export default function CreditCardsPage() {
                   step="0.01"
                   required
                   min="0.01"
+                  max={payModalRemaining.toFixed(2)}
                   value={paymentAmount}
                   onChange={(e) => setPaymentAmount(e.target.value)}
-                  className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2 text-xs sm:text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  className={`w-full bg-slate-800 border rounded-xl px-3.5 py-2 text-xs sm:text-sm text-white focus:outline-none focus:ring-2 ${
+                    hasPayAmountError
+                      ? 'border-rose-500 focus:ring-rose-500'
+                      : 'border-slate-700 focus:ring-emerald-500'
+                  }`}
                 />
+                {exceedsRemaining ? (
+                  <p className="mt-1.5 text-xs text-rose-400">
+                    O valor informado não pode exceder o restante da fatura ({formatCurrency(payModalRemaining)}).
+                  </p>
+                ) : isNonPositiveAmount ? (
+                  <p className="mt-1.5 text-xs text-rose-400">
+                    O valor do pagamento deve ser maior que zero.
+                  </p>
+                ) : null}
               </div>
 
               <button
                 type="submit"
-                disabled={submitting}
-                className="w-full mt-4 bg-gradient-to-r from-purple-500 to-indigo-500 hover:from-purple-600 hover:to-indigo-600 text-white font-bold py-2.5 sm:py-3 px-4 rounded-xl shadow-lg shadow-purple-500/20 transition-all disabled:opacity-50 text-xs sm:text-sm"
+                disabled={submitting || isPayAmountInvalid || exceedsRemaining}
+                className="w-full mt-4 bg-gradient-to-r from-purple-500 to-indigo-500 hover:from-purple-600 hover:to-indigo-600 text-white font-bold py-2.5 sm:py-3 px-4 rounded-xl shadow-lg shadow-purple-500/20 transition-all disabled:opacity-50 disabled:cursor-not-allowed text-xs sm:text-sm"
               >
                 {submitting ? 'Confirmando pagamento...' : 'Efetivar Pagamento da Fatura'}
               </button>
@@ -753,21 +968,103 @@ export default function CreditCardsPage() {
               </div>
             ) : (
               <div className="space-y-5">
-                {/* Total Card */}
-                <div className="bg-slate-800/60 border border-slate-700/60 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                {/* Summary Card */}
+                {(() => {
+                  const totalAmt = Number(selectedInvoiceDetails?.totalAmount || 0);
+                  const paidAmt = Number(selectedInvoiceDetails?.paidAmount || 0);
+                  const remainingAmt =
+                    selectedInvoiceDetails?.remainingAmount !== undefined
+                      ? Number(selectedInvoiceDetails.remainingAmount)
+                      : Math.max(0, totalAmt - paidAmt);
+
+                  return (
+                    <div className="bg-slate-800/60 border border-slate-700/60 rounded-xl p-4 space-y-3">
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div>
+                          <span className="text-xs text-slate-400 font-medium">Valor Total da Fatura</span>
+                          <div className="text-xl sm:text-2xl font-bold text-white">
+                            {formatCurrency(totalAmt)}
+                          </div>
+                        </div>
+                        <div>
+                          <span className="text-xs text-slate-400 font-medium">Valor Já Pago</span>
+                          <div className={`text-xl sm:text-2xl font-bold ${paidAmt > 0 ? 'text-emerald-400' : 'text-slate-300'}`}>
+                            {formatCurrency(paidAmt)}
+                          </div>
+                        </div>
+                        <div>
+                          <span className="text-xs text-slate-400 font-medium">Falta Pagar</span>
+                          <div className={`text-xl sm:text-2xl font-bold ${remainingAmt > 0 ? 'text-amber-400' : 'text-emerald-400'}`}>
+                            {formatCurrency(remainingAmt)}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="pt-2.5 border-t border-slate-700/50 flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-xs text-slate-400">
+                        <span>
+                          Limite do Cartão:{' '}
+                          <strong className="text-slate-200">
+                            {formatCurrency(selectedInvoiceDetails?.creditCard?.creditLimit || 0)}
+                          </strong>
+                        </span>
+                        {selectedInvoiceDetails?.paidAt && (
+                          <span className="text-emerald-400 font-medium">
+                            Quitada em {formatDateTime(selectedInvoiceDetails.paidAt)}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })()}
+
+                {/* Payments History */}
+                {((selectedInvoiceDetails?.payments && selectedInvoiceDetails.payments.length > 0) ||
+                  Number(selectedInvoiceDetails?.paidAmount || 0) > 0) && (
                   <div>
-                    <span className="text-xs text-slate-400 font-medium">Valor Total da Fatura</span>
-                    <div className="text-2xl font-bold text-white">
-                      {formatCurrency(selectedInvoiceDetails?.totalAmount || 0)}
-                    </div>
+                    <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2.5 flex items-center gap-1.5">
+                      <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
+                      <span>Pagamentos Realizados ({selectedInvoiceDetails?.payments?.length || 0})</span>
+                    </h3>
+
+                    {selectedInvoiceDetails?.payments && selectedInvoiceDetails.payments.length > 0 ? (
+                      <div className="divide-y divide-slate-800/80 border border-slate-800 rounded-xl overflow-hidden">
+                        {selectedInvoiceDetails.payments.map((payment: any) => (
+                          <div
+                            key={payment.id}
+                            className="p-3 bg-slate-800/30 flex items-center justify-between gap-3 text-xs"
+                          >
+                            <div className="min-w-0 space-y-0.5">
+                              <div className="flex items-center gap-2 text-white font-medium">
+                                <Clock className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
+                                <span>{formatDateTime(payment.paymentDate)}</span>
+                              </div>
+                              {payment.accountName && (
+                                <p className="text-[11px] text-slate-400 truncate">
+                                  Conta debitada: {payment.accountName}
+                                </p>
+                              )}
+                            </div>
+                            <div className="font-bold text-emerald-400 whitespace-nowrap text-right">
+                              {formatCurrency(payment.amount)}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="p-3 bg-slate-800/30 border border-slate-800 rounded-xl flex items-center justify-between text-xs">
+                        <span className="text-slate-300">
+                          Total pago{' '}
+                          {selectedInvoiceDetails?.paidAt
+                            ? `em ${formatDateTime(selectedInvoiceDetails.paidAt)}`
+                            : ''}
+                        </span>
+                        <span className="font-bold text-emerald-400">
+                          {formatCurrency(selectedInvoiceDetails?.paidAmount || 0)}
+                        </span>
+                      </div>
+                    )}
                   </div>
-                  <div className="text-left sm:text-right">
-                    <span className="text-xs text-slate-400 font-medium">Limite do Cartão</span>
-                    <div className="text-sm font-semibold text-slate-300">
-                      {formatCurrency(selectedInvoiceDetails?.creditCard?.creditLimit || 0)}
-                    </div>
-                  </div>
-                </div>
+                )}
 
                 {/* Breakdown by Person */}
                 {selectedInvoiceDetails?.personTotals && selectedInvoiceDetails.personTotals.length > 0 && (

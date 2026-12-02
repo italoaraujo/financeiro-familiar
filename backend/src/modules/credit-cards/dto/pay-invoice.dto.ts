@@ -1,4 +1,4 @@
-import { IsNotEmpty, IsNumber, IsOptional, IsUUID, Min } from 'class-validator';
+import { IsDateString, IsNotEmpty, IsNumber, IsOptional, IsString, IsUUID, Matches, Min } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 
 export class PayInvoiceDto {
@@ -12,4 +12,15 @@ export class PayInvoiceDto {
   @Min(0.01, { message: 'Valor deve ser maior que zero' })
   @IsOptional()
   amount?: number;
+
+  @ApiProperty({ required: false, example: '2026-12-02', description: 'Data do pagamento no formato YYYY-MM-DD' })
+  @IsDateString({}, { message: 'Data de pagamento inválida (formato YYYY-MM-DD)' })
+  @IsOptional()
+  paymentDate?: string;
+
+  @ApiProperty({ required: false, example: '14:30', description: 'Horário do pagamento no formato HH:mm' })
+  @IsOptional()
+  @IsString()
+  @Matches(/^([01]\d|2[0-3]):[0-5]\d$/, { message: 'Horário deve estar no formato HH:mm (ex: 14:30)' })
+  paymentTime?: string;
 }

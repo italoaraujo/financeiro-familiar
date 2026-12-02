@@ -77,9 +77,11 @@ model User {
   recurrences   Recurrence[]
   budgets       Budget[]
   goals         Goal[]
-  personProfiles Person[]
-  auditLogs     AuditLog[]
-  tags          Tag[]
+  personProfiles      Person[]
+  auditLogs           AuditLog[]
+  tags                Tag[]
+  favoriteAccounts    UserFavoriteAccount[]
+  favoriteCreditCards UserFavoriteCreditCard[]
 
   @@map("users")
 }
@@ -146,6 +148,7 @@ model Account {
   destTransfers  Transaction[] @relation("DestAccount")
   recurrences    Recurrence[]
   goals          Goal[]
+  favoritedBy    UserFavoriteAccount[]
 
   @@index([userId, deletedAt])
   @@index([familyId, deletedAt])
@@ -173,6 +176,7 @@ model CreditCard {
   account      Account?            @relation(fields: [accountId], references: [id], onDelete: SetNull)
   invoices     CreditCardInvoice[]
   transactions Transaction[]
+  favoritedBy  UserFavoriteCreditCard[]
 
   @@index([userId, deletedAt])
   @@index([familyId, deletedAt])
@@ -192,6 +196,7 @@ model CreditCardInvoice {
 
   creditCard     CreditCard    @relation(fields: [creditCardId], references: [id], onDelete: Cascade)
   transactions   Transaction[]
+  paymentTransactions Transaction[] @relation("InvoicePayments")
 
   @@unique([creditCardId, referenceMonth])
   @@map("credit_card_invoices")
@@ -231,6 +236,7 @@ model Transaction {
   destinationAccountId String?           @map("destination_account_id") @db.Uuid
   creditCardId         String?           @map("credit_card_id") @db.Uuid
   invoiceId            String?           @map("invoice_id") @db.Uuid
+  paidInvoiceId        String?           @map("paid_invoice_id") @db.Uuid
   categoryId           String            @map("category_id") @db.Uuid
   recurrenceId         String?           @map("recurrence_id") @db.Uuid
   personId             String?           @map("person_id") @db.Uuid
@@ -254,6 +260,7 @@ model Transaction {
   destinationAccount   Account?          @relation("DestAccount", fields: [destinationAccountId], references: [id], onDelete: SetNull)
   creditCard           CreditCard?       @relation(fields: [creditCardId], references: [id], onDelete: SetNull)
   invoice              CreditCardInvoice? @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
+  paidInvoice          CreditCardInvoice? @relation("InvoicePayments", fields: [paidInvoiceId], references: [id], onDelete: SetNull)
   category             Category          @relation(fields: [categoryId], references: [id], onDelete: Restrict)
   recurrence           Recurrence?       @relation(fields: [recurrenceId], references: [id], onDelete: SetNull)
   person               Person?           @relation(fields: [personId], references: [id], onDelete: SetNull)
@@ -268,6 +275,9 @@ model Transaction {
   @@index([userId, deletedAt])
   @@index([familyId, deletedAt])
   @@index([accountId, deletedAt])
+  @@index([familyId, type, deletedAt, description])
+  @@index([userId, type, deletedAt, description])
+  @@index([paidInvoiceId])
   @@map("transactions")
 }
 
@@ -445,6 +455,32 @@ model TransactionTag {
 
   @@id([transactionId, tagId])
   @@map("transaction_tags")
+}
+
+model UserFavoriteAccount {
+  userId    String   @map("user_id") @db.Uuid
+  accountId String   @map("account_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  account   Account  @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@id([userId, accountId])
+  @@index([accountId])
+  @@map("user_favorite_accounts")
+}
+
+model UserFavoriteCreditCard {
+  userId       String     @map("user_id") @db.Uuid
+  creditCardId String     @map("credit_card_id") @db.Uuid
+  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz
+
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  creditCard   CreditCard @relation(fields: [creditCardId], references: [id], onDelete: Cascade)
+
+  @@id([userId, creditCardId])
+  @@index([creditCardId])
+  @@map("user_favorite_credit_cards")
 }
 
 model RevokedToken {
