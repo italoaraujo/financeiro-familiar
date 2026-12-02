@@ -651,6 +651,7 @@ export class TransactionsService {
           category: true,
           goalDeposits: true,
           invoice: true,
+          paidInvoice: true,
         },
       });
 
@@ -712,6 +713,46 @@ export class TransactionsService {
             await tx.account.update({
               where: { id: transaction.destinationAccountId },
               data: { currentBalance: { decrement: transaction.amount } },
+            });
+          }
+        }
+
+        if (transaction.paidInvoiceId && transaction.paidInvoice) {
+          const rawNewPaidAmount = transaction.paidInvoice.paidAmount.minus(transaction.amount);
+          const newPaidAmount = rawNewPaidAmount.lt(0)
+            ? new Prisma.Decimal(0)
+            : rawNewPaidAmount;
+          const isStillPaid =
+            newPaidAmount.gte(transaction.paidInvoice.totalAmount) && newPaidAmount.gt(0);
+
+          if (isStillPaid) {
+            await tx.creditCardInvoice.update({
+              where: { id: transaction.paidInvoice.id },
+              data: { paidAmount: newPaidAmount },
+            });
+          } else {
+            const today = new Date();
+            const endOfToday = new Date(
+              today.getFullYear(),
+              today.getMonth(),
+              today.getDate(),
+              23,
+              59,
+              59,
+              999,
+            );
+            const targetStatus =
+              transaction.paidInvoice.closingDate <= endOfToday
+                ? InvoiceStatus.CLOSED
+                : InvoiceStatus.OPEN;
+
+            await tx.creditCardInvoice.update({
+              where: { id: transaction.paidInvoice.id },
+              data: {
+                paidAmount: newPaidAmount,
+                status: targetStatus,
+                paidAt: null,
+              },
             });
           }
         }

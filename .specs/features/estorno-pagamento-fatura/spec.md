@@ -68,13 +68,13 @@ Every ambiguity is resolved or recorded here - nothing is left silently unclear.
 
 | Requirement ID | Story | Phase | Status |
 | --- | --- | --- | --- |
-| EST-01 | P1: Estorno completo da fatura | Specify | Pending |
-| EST-02 | P1: Estorno completo da fatura | Specify | Pending |
-| EST-03 | P1: Estorno completo da fatura | Specify | Pending |
-| EST-04 | P1: Estorno completo da fatura | Specify | Pending |
-| EST-05 | P1: Estorno completo da fatura | Specify | Pending |
+| EST-01 | P1: Estorno completo da fatura | Execute | Verified |
+| EST-02 | P1: Estorno completo da fatura | Execute | Verified |
+| EST-03 | P1: Estorno completo da fatura | Execute | Verified |
+| EST-04 | P1: Estorno completo da fatura | Execute | Verified |
+| EST-05 | P1: Estorno completo da fatura | Execute | Verified |
 
-**Coverage:** 5 total, 0 mapped to tasks, 5 unmapped ⚠️
+**Coverage:** 5 total, 5 mapped, 0 unmapped ✅
 
 ---
 
