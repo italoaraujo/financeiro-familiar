@@ -1,7 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { CreditCardsService } from '../../src/modules/credit-cards/credit-cards.service';
 import { PrismaService } from '../../src/prisma/prisma.service';
-import { InvoiceStatus, Prisma } from '@prisma/client';
+import { InvoiceStatus, Prisma, TransactionType } from '@prisma/client';
 import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
 
 describe('CreditCardsService', () => {
@@ -437,6 +437,14 @@ describe('CreditCardsService', () => {
       });
 
       expect(result.status).toBe(InvoiceStatus.PAID);
+      expect(prisma.transaction.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          accountId: 'acc-1',
+          paidInvoiceId: 'inv-1',
+          type: TransactionType.EXPENSE,
+          amount: new Prisma.Decimal(500),
+        }),
+      });
       expect(prisma.account.update).toHaveBeenCalledWith({
         where: { id: 'acc-1' },
         data: { currentBalance: { decrement: new Prisma.Decimal(500) } },

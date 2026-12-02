@@ -540,6 +540,7 @@ export class CreditCardsService {
           userId,
           familyId: invoice.creditCard.familyId,
           accountId: paymentAccount.id,
+          paidInvoiceId: invoice.id,
           categoryId: invoiceCat.id,
           type: TransactionType.EXPENSE,
           amount: amountToPay,
