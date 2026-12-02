@@ -85,15 +85,15 @@ Every ambiguity is resolved or recorded here - nothing is left silently unclear.
 
 | Requirement ID | Story | Phase | Status |
 | --- | --- | --- | --- |
-| PAG-01 | P1: Pagamento com data/hora e limite | Specify | Pending |
-| PAG-02 | P1: Pagamento com data/hora e limite | Specify | Pending |
-| PAG-03 | P2: Detalhes com histórico e restante | Specify | Pending |
-| PAG-04 | P1: Pagamento com data/hora e limite | Specify | Pending |
-| PAG-05 | P1: Pagamento com data/hora e limite | Specify | Pending |
-| PAG-06 | P1: Pagamento com data/hora e limite | Specify | Pending |
-| PAG-07 | P2: Detalhes com histórico e restante | Specify | Pending |
+| PAG-01 | P1: Pagamento com data/hora e limite | Execute | Verified |
+| PAG-02 | P1: Pagamento com data/hora e limite | Execute | Verified |
+| PAG-03 | P2: Detalhes com histórico e restante | Execute | Verified |
+| PAG-04 | P1: Pagamento com data/hora e limite | Execute | Verified |
+| PAG-05 | P1: Pagamento com data/hora e limite | Execute | Verified |
+| PAG-06 | P1: Pagamento com data/hora e limite | Execute | Verified |
+| PAG-07 | P2: Detalhes com histórico e restante | Execute | Verified |
 
-**Coverage:** 7 total, 0 mapped to tasks, 7 unmapped ⚠️
+**Coverage:** 7 total, 7 mapped, 0 unmapped ✅
 
 ---
 
