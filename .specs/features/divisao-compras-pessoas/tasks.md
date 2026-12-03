@@ -296,10 +296,10 @@ T8 → T9 → T10
 
 **Done when**:
 
-- [ ] Modal Novo Lançamento envia `splitMode`/`splits` (ou `personId`) e bloqueia envio com rateio inválido
-- [ ] Modal Editar Lançamento permite editar Pessoa / Divisão com aviso de propagação em parcelas
-- [ ] Tabela exibe participantes/cotas e, com filtro de pessoa ativo, mostra banner resumo e `"Parte de [Nome]"` por linha
-- [ ] Gate check passes: `cd frontend && npm run lint && npm run build`
+- [x] Modal Novo Lançamento envia `splitMode`/`splits` (ou `personId`) e bloqueia envio com rateio inválido
+- [x] Modal Editar Lançamento permite editar Pessoa / Divisão com aviso de propagação em parcelas
+- [x] Tabela exibe participantes/cotas e, com filtro de pessoa ativo, mostra banner resumo e `"Parte de [Nome]"` por linha
+- [x] Gate check passes: `cd frontend && npm run lint && npm run build`
 
 **Tests**: none
 **Gate**: build
