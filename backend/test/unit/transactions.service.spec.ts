@@ -8,6 +8,7 @@ import {
   GoalStatus,
   InvoiceStatus,
   Prisma,
+  SplitMode,
   TransactionStatus,
   TransactionType,
 } from '@prisma/client';
@@ -63,11 +64,16 @@ describe('TransactionsService', () => {
         create: jest.fn(),
         deleteMany: jest.fn(),
       },
+      transactionSplit: {
+        createMany: jest.fn(),
+        deleteMany: jest.fn(),
+      },
       familyMember: {
         findUnique: jest.fn(),
       },
       person: {
         findUnique: jest.fn(),
+        findMany: jest.fn(),
       },
       goal: {
         update: jest.fn(),
@@ -1845,6 +1851,334 @@ describe('TransactionsService', () => {
         service.update('user-1', 'tx-1', { description: '   ' }),
       ).rejects.toThrow(BadRequestException);
       expect(prisma.transaction.updateMany).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('create with multi-person splits (SPLIT-03, SPLIT-04)', () => {
+    const p1 = '11111111-1111-4111-8111-111111111111';
+    const p2 = '22222222-2222-4222-8222-222222222222';
+    const p3 = '33333333-3333-4333-8333-333333333333';
+
+    beforeEach(() => {
+      prisma.familyMember.findUnique.mockResolvedValue({ role: 'MEMBER' });
+      prisma.account.findUnique.mockResolvedValue({
+        id: 'acc-1',
+        userId: 'user-1',
+        familyId: 'fam-1',
+        currentBalance: new Prisma.Decimal(1000),
+      });
+      prisma.creditCard.findUnique.mockResolvedValue({
+        id: 'card-1',
+        userId: 'user-1',
+        familyId: 'fam-1',
+        isActive: true,
+        closingDay: 10,
+        creditLimit: new Prisma.Decimal(5000),
+        invoices: [],
+      });
+      creditCardsService.determineInvoiceForDate.mockResolvedValue({
+        id: 'inv-1',
+        referenceMonth: '2026-09',
+        status: InvoiceStatus.OPEN,
+      });
+      creditCardsService.getOrCreateInvoice.mockResolvedValue({
+        id: 'inv-future',
+        status: InvoiceStatus.OPEN,
+      });
+    });
+
+    it('should create family EXPENSE in bank account with EQUAL splits and residual cents from index 0', async () => {
+      prisma.person.findMany.mockResolvedValue([
+        { id: p1, familyId: 'fam-1', deletedAt: null },
+        { id: p2, familyId: 'fam-1', deletedAt: null },
+        { id: p3, familyId: 'fam-1', deletedAt: null },
+      ]);
+      prisma.transaction.create.mockResolvedValue({
+        id: 'tx-split-1',
+        amount: new Prisma.Decimal('100.00'),
+        status: TransactionStatus.COMPLETED,
+      });
+
+      await service.create('user-1', {
+        type: TransactionType.EXPENSE,
+        amount: 100,
+        description: 'Supermercado Família',
+        transactionDate: '2026-09-01',
+        categoryId: 'cat-1',
+        accountId: 'acc-1',
+        familyId: 'fam-1',
+        splitMode: SplitMode.EQUAL,
+        splits: [{ personId: p1 }, { personId: p2 }, { personId: p3 }],
+      });
+
+      expect(prisma.transaction.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            personId: null,
+            splitMode: SplitMode.EQUAL,
+            familyId: 'fam-1',
+          }),
+        }),
+      );
+      expect(prisma.transactionSplit.createMany).toHaveBeenCalledWith({
+        data: [
+          {
+            transactionId: 'tx-split-1',
+            personId: p1,
+            amount: new Prisma.Decimal('33.34'),
+            percentage: new Prisma.Decimal('33.34'),
+          },
+          {
+            transactionId: 'tx-split-1',
+            personId: p2,
+            amount: new Prisma.Decimal('33.33'),
+            percentage: new Prisma.Decimal('33.33'),
+          },
+          {
+            transactionId: 'tx-split-1',
+            personId: p3,
+            amount: new Prisma.Decimal('33.33'),
+            percentage: new Prisma.Decimal('33.33'),
+          },
+        ],
+      });
+    });
+
+    it('should create single credit-card EXPENSE with PERCENTAGE splits', async () => {
+      prisma.person.findMany.mockResolvedValue([
+        { id: p1, familyId: 'fam-1', deletedAt: null },
+        { id: p2, familyId: 'fam-1', deletedAt: null },
+      ]);
+      prisma.transaction.create.mockResolvedValue({
+        id: 'tx-card-split',
+        amount: new Prisma.Decimal('200.00'),
+        status: TransactionStatus.COMPLETED,
+      });
+
+      await service.create('user-1', {
+        type: TransactionType.EXPENSE,
+        amount: 200,
+        description: 'Jantar Cartão',
+        transactionDate: '2026-09-01',
+        categoryId: 'cat-1',
+        creditCardId: 'card-1',
+        familyId: 'fam-1',
+        splitMode: SplitMode.PERCENTAGE,
+        splits: [
+          { personId: p1, percentage: 70 },
+          { personId: p2, percentage: 30 },
+        ],
+      });
+
+      expect(prisma.transactionSplit.createMany).toHaveBeenCalledWith({
+        data: [
+          {
+            transactionId: 'tx-card-split',
+            personId: p1,
+            amount: new Prisma.Decimal('140.00'),
+            percentage: new Prisma.Decimal('70.00'),
+          },
+          {
+            transactionId: 'tx-card-split',
+            personId: p2,
+            amount: new Prisma.Decimal('60.00'),
+            percentage: new Prisma.Decimal('30.00'),
+          },
+        ],
+      });
+    });
+
+    it('should allocate FIXED splits across 3x credit-card installments (R$ 300 -> 3x [60, 40])', async () => {
+      prisma.person.findMany.mockResolvedValue([
+        { id: p1, familyId: 'fam-1', deletedAt: null },
+        { id: p2, familyId: 'fam-1', deletedAt: null },
+      ]);
+      prisma.transaction.create
+        .mockResolvedValueOnce({ id: 'tx-i1' })
+        .mockResolvedValueOnce({ id: 'tx-i2' })
+        .mockResolvedValueOnce({ id: 'tx-i3' });
+
+      await service.create('user-1', {
+        type: TransactionType.EXPENSE,
+        amount: 300,
+        totalInstallments: 3,
+        description: 'Eletrodoméstico',
+        transactionDate: '2026-09-01',
+        categoryId: 'cat-1',
+        creditCardId: 'card-1',
+        familyId: 'fam-1',
+        splitMode: SplitMode.FIXED,
+        splits: [
+          { personId: p1, amount: 180 },
+          { personId: p2, amount: 120 },
+        ],
+      });
+
+      expect(prisma.transaction.create).toHaveBeenCalledTimes(3);
+      expect(prisma.transactionSplit.createMany).toHaveBeenCalledTimes(3);
+      expect(prisma.transactionSplit.createMany).toHaveBeenNthCalledWith(1, {
+        data: [
+          {
+            transactionId: 'tx-i1',
+            personId: p1,
+            amount: new Prisma.Decimal('60.00'),
+            percentage: new Prisma.Decimal('60.00'),
+          },
+          {
+            transactionId: 'tx-i1',
+            personId: p2,
+            amount: new Prisma.Decimal('40.00'),
+            percentage: new Prisma.Decimal('40.00'),
+          },
+        ],
+      });
+      expect(prisma.transactionSplit.createMany).toHaveBeenNthCalledWith(3, {
+        data: [
+          {
+            transactionId: 'tx-i3',
+            personId: p1,
+            amount: new Prisma.Decimal('60.00'),
+            percentage: new Prisma.Decimal('60.00'),
+          },
+          {
+            transactionId: 'tx-i3',
+            personId: p2,
+            amount: new Prisma.Decimal('40.00'),
+            percentage: new Prisma.Decimal('40.00'),
+          },
+        ],
+      });
+    });
+
+    it('should reject 400 when personId + splits are combined, familyId is missing, splitMode/splits mismatch, or type != EXPENSE', async () => {
+      // personId + splits together
+      await expect(
+        service.create('user-1', {
+          type: TransactionType.EXPENSE,
+          amount: 100,
+          description: 'Teste',
+          transactionDate: '2026-09-01',
+          categoryId: 'cat-1',
+          accountId: 'acc-1',
+          familyId: 'fam-1',
+          personId: p1,
+          splitMode: SplitMode.EQUAL,
+          splits: [{ personId: p1 }, { personId: p2 }],
+        }),
+      ).rejects.toThrow(BadRequestException);
+
+      // splitMode without splits
+      await expect(
+        service.create('user-1', {
+          type: TransactionType.EXPENSE,
+          amount: 100,
+          description: 'Teste',
+          transactionDate: '2026-09-01',
+          categoryId: 'cat-1',
+          accountId: 'acc-1',
+          familyId: 'fam-1',
+          splitMode: SplitMode.EQUAL,
+        }),
+      ).rejects.toThrow(BadRequestException);
+
+      // splits without familyId
+      await expect(
+        service.create('user-1', {
+          type: TransactionType.EXPENSE,
+          amount: 100,
+          description: 'Teste',
+          transactionDate: '2026-09-01',
+          categoryId: 'cat-1',
+          accountId: 'acc-1',
+          splitMode: SplitMode.EQUAL,
+          splits: [{ personId: p1 }, { personId: p2 }],
+        }),
+      ).rejects.toThrow(BadRequestException);
+
+      // INCOME with splits
+      await expect(
+        service.create('user-1', {
+          type: TransactionType.INCOME,
+          amount: 100,
+          description: 'Salário',
+          transactionDate: '2026-09-01',
+          categoryId: 'cat-1',
+          accountId: 'acc-1',
+          familyId: 'fam-1',
+          splitMode: SplitMode.EQUAL,
+          splits: [{ personId: p1 }, { personId: p2 }],
+        }),
+      ).rejects.toThrow(BadRequestException);
+
+      expect(prisma.transaction.create).not.toHaveBeenCalled();
+    });
+
+    it('should reject 404 when a split personId is missing/deleted and 403 when from another family', async () => {
+      // Missing / deleted person (findMany returns only 1 of 2)
+      prisma.person.findMany.mockResolvedValueOnce([
+        { id: p1, familyId: 'fam-1', deletedAt: null },
+      ]);
+
+      await expect(
+        service.create('user-1', {
+          type: TransactionType.EXPENSE,
+          amount: 100,
+          description: 'Teste',
+          transactionDate: '2026-09-01',
+          categoryId: 'cat-1',
+          accountId: 'acc-1',
+          familyId: 'fam-1',
+          splitMode: SplitMode.EQUAL,
+          splits: [{ personId: p1 }, { personId: p2 }],
+        }),
+      ).rejects.toThrow(NotFoundException);
+
+      // Person from another family -> ForbiddenException (403)
+      prisma.person.findMany.mockResolvedValueOnce([
+        { id: p1, familyId: 'fam-1', deletedAt: null },
+        { id: p2, familyId: 'fam-other', deletedAt: null },
+      ]);
+
+      await expect(
+        service.create('user-1', {
+          type: TransactionType.EXPENSE,
+          amount: 100,
+          description: 'Teste',
+          transactionDate: '2026-09-01',
+          categoryId: 'cat-1',
+          accountId: 'acc-1',
+          familyId: 'fam-1',
+          splitMode: SplitMode.EQUAL,
+          splits: [{ personId: p1 }, { personId: p2 }],
+        }),
+      ).rejects.toThrow(ForbiddenException);
+
+      expect(prisma.transaction.create).not.toHaveBeenCalled();
+    });
+
+    it('should reject 400 when installment allocation results in < R$ 0,01 without persisting', async () => {
+      prisma.person.findMany.mockResolvedValueOnce([
+        { id: p1, familyId: 'fam-1', deletedAt: null },
+        { id: p2, familyId: 'fam-1', deletedAt: null },
+      ]);
+
+      await expect(
+        service.create('user-1', {
+          type: TransactionType.EXPENSE,
+          amount: 0.03,
+          totalInstallments: 3,
+          description: 'Micro compra',
+          transactionDate: '2026-09-01',
+          categoryId: 'cat-1',
+          creditCardId: 'card-1',
+          familyId: 'fam-1',
+          splitMode: SplitMode.EQUAL,
+          splits: [{ personId: p1 }, { personId: p2 }],
+        }),
+      ).rejects.toThrow(new BadRequestException('O valor por pessoa não pode ser inferior a R$ 0,01'));
+
+      expect(prisma.transaction.create).not.toHaveBeenCalled();
+      expect(prisma.creditCardInvoice.update).not.toHaveBeenCalled();
     });
   });
 });

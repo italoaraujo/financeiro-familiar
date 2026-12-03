@@ -165,10 +165,10 @@ T8 → T9 → T10
 
 **Done when**:
 
-- [ ] Validações rejeitam `personId` + `splits` juntos, ausência de `familyId`, tipo != `EXPENSE`, pessoa inexistente/deletada (404) e pessoa de outra família (403)
-- [ ] Parcelamentos usam `allocateSplitsAcrossInstallments` dentro de `prisma.$transaction` gravando `tx.transactionSplit.createMany`
-- [ ] Gate check passes: `cd backend && npx jest test/unit/transactions.service.spec.ts`
-- [ ] Test count: todos os testes anteriores preservados + novos testes de criação com rateio aprovados
+- [x] Validações rejeitam `personId` + `splits` juntos, ausência de `familyId`, tipo != `EXPENSE`, pessoa inexistente/deletada (404) e pessoa de outra família (403)
+- [x] Parcelamentos usam `allocateSplitsAcrossInstallments` dentro de `prisma.$transaction` gravando `tx.transactionSplit.createMany`
+- [x] Gate check passes: `cd backend && npx jest test/unit/transactions.service.spec.ts`
+- [x] Test count: todos os testes anteriores preservados + novos testes de criação com rateio aprovados
 
 **Tests**: unit
 **Gate**: quick
