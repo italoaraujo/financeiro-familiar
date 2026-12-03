@@ -149,9 +149,9 @@ Usuários no contexto familiar atualmente só conseguem atribuir uma única pess
 | Requirement ID | Story | Phase | Status |
 | --- | --- | --- | --- |
 | SPLIT-01 | P1: Criar Despesa Dividida em Conta ou Cartão | Phase 1 | Implementing |
-| SPLIT-02 | P1: Criar Despesa Dividida em Conta ou Cartão | Phase 1 | Pending |
+| SPLIT-02 | P1: Criar Despesa Dividida em Conta ou Cartão | Phase 1 | Verified |
 | SPLIT-03 | P1: Criar Despesa Dividida em Conta ou Cartão | Phase 2 | Pending |
-| SPLIT-04 | P1: Criar Despesa Dividida em Conta ou Cartão | Phase 2 | Pending |
+| SPLIT-04 | P1: Criar Despesa Dividida em Conta ou Cartão | Phase 2 | Implementing |
 | SPLIT-05 | P1: Filtrar e Visualizar Rateio no Extrato | Phase 2 | Pending |
 | SPLIT-06 | P2: Editar Pessoa ou Rateio Posteriormente | Phase 2 | Pending |
 | SPLIT-07 | P1: Agregar Rateio na Fatura do Cartão | Phase 2 | Pending |

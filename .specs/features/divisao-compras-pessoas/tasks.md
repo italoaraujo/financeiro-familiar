@@ -111,10 +111,10 @@ T8 → T9 → T10
 
 **Done when**:
 
-- [ ] `calculateSplits` trata `EQUAL` (sobra a partir do índice 0), `FIXED` (soma exata) e `PERCENTAGE` (Hamilton maiores restos), exigindo 2–50 pessoas únicas e cota `>= 0.01`
-- [ ] `allocateSplitsAcrossInstallments` garante soma exata por parcela e por pessoa em centavos inteiros
-- [ ] Gate check passes: `cd backend && npx jest test/unit/split-calculator.util.spec.ts`
-- [ ] Test count: >= 12 novos testes unitários aprovados (sem exclusões ou skips)
+- [x] `calculateSplits` trata `EQUAL` (sobra a partir do índice 0), `FIXED` (soma exata) e `PERCENTAGE` (Hamilton maiores restos), exigindo 2–50 pessoas únicas e cota `>= 0.01`
+- [x] `allocateSplitsAcrossInstallments` garante soma exata por parcela e por pessoa em centavos inteiros
+- [x] Gate check passes: `cd backend && npx jest test/unit/split-calculator.util.spec.ts`
+- [x] Test count: >= 12 novos testes unitários aprovados (sem exclusões ou skips)
 
 **Tests**: unit
 **Gate**: quick
