@@ -232,7 +232,7 @@
 - **Trade-off**: Alterações de descrição ou tags em compras parceladas atualizam todas as parcelas da compra de forma unificada.
 - **Scope**: `backend/src/modules/transactions/` (`UpdateTransactionDto`, `TransactionsService.update`, `TransactionsController.update`), testes unitários (`dto-maxlength-validation.spec.ts`, `transactions.service.spec.ts`) e `frontend/src/app/transactions/page.tsx`.
 - **Date**: 2026-11-17
-- **Status**: active
+- **Status**: amended by AD-033
 
 ### AD-030
 - **Decision**: Adicionar parâmetro opcional `includeArchived=true` em `GET /accounts` mantendo `isArchived: false` como padrão para todas as demais telas, expor o endpoint `PATCH /accounts/:id/unarchive` no `AccountsController`/`AccountsService` (validando `isArchived === true`, existência e RBAC `VIEWER`), e implementar abas de visualização "Ativas" e "Arquivadas" com contadores em `frontend/src/app/accounts/page.tsx` mantendo o "Saldo Total Consolidado" restrito às contas ativas.
@@ -256,6 +256,14 @@
 - **Trade-off**: Introduz uma consulta indexada auxiliar em `user_favorite_accounts`/`user_favorite_credit_cards` nas listagens para preservar as consultas principais `findMany` e evitar vazamento de relações internas no payload JSON.
 - **Scope**: `backend/prisma/schema.prisma`, módulos `accounts` e `credit-cards` (services, controllers e testes unitários), e páginas `/accounts`, `/cards`, `/transactions` e `/goals` no frontend.
 - **Date**: 2026-11-19
+- **Status**: active
+
+### AD-033
+- **Decision**: Modelar rateio multi-pessoa de despesas familiares com o enum `SplitMode` (`EQUAL`, `FIXED`, `PERCENTAGE`), campo opcional `Transaction.splitMode` e tabela relacional `TransactionSplit` (`transaction_splits`) em `DECIMAL(15, 2)` com `@@unique([transactionId, personId])` e `onDelete: Cascade`. Manter 1 único lançamento por compra ou por parcela garantindo os 3 estados mutuamente exclusivos (`personId` vs `splits` vs não atribuído) e aritmética exata de centavos via `Prisma.Decimal` (`split-calculator.util.ts`, incluindo alocação biproporcional em parcelas). Emendar `AD-029` para liberar a edição de `personId`, `splitMode` e `splits` em `PUT /transactions/:id` (com propagação automática em parcelas ativas de `installmentGroupId`), preservando todos os demais campos financeiros (`amount`, `categoryId`, `accountId`, `creditCardId`, `transactionDate`, `type`, `isPrivate`, `status`, `totalInstallments`) estritamente imutáveis via `forbidNonWhitelisted`.
+- **Reason**: Permite dividir despesas no contexto familiar (conta e cartão à vista/parcelado) entre 2 ou mais pessoas sem duplicar transações nem quebrar conciliação de saldos e faturas, além de possibilitar correção posterior do rateio sem risco contábil.
+- **Trade-off**: Introduz tabela auxiliar `transaction_splits` e lógica de distribuição biproporcional de centavos para manter invariantes exatas por parcela e por pessoa.
+- **Scope**: `backend/prisma/schema.prisma`, módulos `transactions`, `credit-cards` e `reports`, testes unitários e páginas `/transactions` e `/cards` (plus `PersonSplitSelector.tsx`) no frontend.
+- **Date**: 2026-12-03
 - **Status**: active
 
 ## Current Execution State
