@@ -345,7 +345,10 @@ describe('TransactionsService', () => {
         expect.objectContaining({
           where: expect.objectContaining({
             userId: 'user-1',
-            personId: 'person-child',
+            OR: [
+              { personId: 'person-child' },
+              { splits: { some: { personId: 'person-child' } } },
+            ],
             deletedAt: null,
           }),
           include: expect.objectContaining({
@@ -2179,6 +2182,183 @@ describe('TransactionsService', () => {
 
       expect(prisma.transaction.create).not.toHaveBeenCalled();
       expect(prisma.creditCardInvoice.update).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('findAll with splits and filteredPersonSummary (SPLIT-05)', () => {
+    const p1 = '11111111-1111-4111-8111-111111111111';
+    const p2 = '22222222-2222-4222-8222-222222222222';
+
+    it('should include normalized splits without extra summary query when personId filter is absent', async () => {
+      prisma.familyMember.findUnique.mockResolvedValueOnce({ role: 'MEMBER' });
+      prisma.transaction.count.mockResolvedValueOnce(1);
+      prisma.transaction.findMany.mockResolvedValueOnce([
+        {
+          id: 'tx-1',
+          userId: 'user-1',
+          familyId: 'fam-1',
+          type: TransactionType.EXPENSE,
+          amount: new Prisma.Decimal('100.00'),
+          description: 'Mercado',
+          isPrivate: false,
+          personId: null,
+          splitMode: SplitMode.PERCENTAGE,
+          tags: [],
+          splits: [
+            {
+              id: 'sp-1',
+              personId: p1,
+              amount: new Prisma.Decimal('60.00'),
+              percentage: new Prisma.Decimal('60.00'),
+              person: { id: p1, name: 'Ana', color: '#10b981', avatarUrl: null },
+            },
+            {
+              id: 'sp-2',
+              personId: p2,
+              amount: new Prisma.Decimal('40.00'),
+              percentage: new Prisma.Decimal('40.00'),
+              person: { id: p2, name: 'João', color: '#3b82f6', avatarUrl: null },
+            },
+          ],
+        },
+      ]);
+
+      const result = await service.findAll('user-1', { familyId: 'fam-1' });
+
+      expect(prisma.transaction.findMany).toHaveBeenCalledTimes(1);
+      expect(result.meta).not.toHaveProperty('filteredPersonSummary');
+      expect((result.data[0] as any).splits).toEqual([
+        expect.objectContaining({ personId: p1, amount: 60, percentage: 60 }),
+        expect.objectContaining({ personId: p2, amount: 40, percentage: 40 }),
+      ]);
+      expect((result.data[0] as any).personShareAmount).toBeUndefined();
+    });
+
+    it('should preserve normalized splits while masking private fields for non-author', async () => {
+      prisma.familyMember.findUnique.mockResolvedValueOnce({ role: 'MEMBER' });
+      prisma.transaction.count.mockResolvedValueOnce(1);
+      prisma.transaction.findMany.mockResolvedValueOnce([
+        {
+          id: 'tx-priv',
+          userId: 'other-user',
+          familyId: 'fam-1',
+          type: TransactionType.EXPENSE,
+          amount: new Prisma.Decimal('100.00'),
+          description: 'Segredo',
+          notes: 'Nota secreta',
+          category: { id: 'cat-1', name: 'Presentes' },
+          isPrivate: true,
+          personId: null,
+          splitMode: SplitMode.EQUAL,
+          tags: [{ tag: { id: 't-1', name: 'vip' } }],
+          splits: [
+            {
+              id: 'sp-1',
+              personId: p1,
+              amount: new Prisma.Decimal('50.00'),
+              percentage: null,
+              person: { id: p1, name: 'Ana', color: '#10b981', avatarUrl: null },
+            },
+          ],
+        },
+      ]);
+
+      const result = await service.findAll('user-1', { familyId: 'fam-1' });
+
+      expect(result.data[0].description).toBe('Lançamento Privado');
+      expect(result.data[0].tags).toEqual([]);
+      expect((result.data[0] as any).splits).toEqual([
+        expect.objectContaining({ personId: p1, amount: 50, percentage: null }),
+      ]);
+    });
+
+    it('should match single or split personId, attach personShareAmount, and compute unpaginated filteredPersonSummary', async () => {
+      prisma.familyMember.findUnique.mockResolvedValueOnce({ role: 'MEMBER' });
+      prisma.transaction.count.mockResolvedValueOnce(3);
+      // Page 1 (limit 1): 1 split expense of 100 where p1's share is 60
+      prisma.transaction.findMany
+        .mockResolvedValueOnce([
+          {
+            id: 'tx-split',
+            userId: 'user-1',
+            familyId: 'fam-1',
+            type: TransactionType.EXPENSE,
+            amount: new Prisma.Decimal('100.00'),
+            description: 'Jantar 60/40',
+            isPrivate: false,
+            personId: null,
+            splitMode: SplitMode.PERCENTAGE,
+            tags: [],
+            splits: [
+              {
+                id: 'sp-1',
+                personId: p1,
+                amount: new Prisma.Decimal('60.00'),
+                percentage: new Prisma.Decimal('60.00'),
+                person: { id: p1, name: 'Ana', color: '#10b981', avatarUrl: null },
+              },
+              {
+                id: 'sp-2',
+                personId: p2,
+                amount: new Prisma.Decimal('40.00'),
+                percentage: new Prisma.Decimal('40.00'),
+                person: { id: p2, name: 'João', color: '#3b82f6', avatarUrl: null },
+              },
+            ],
+          },
+        ])
+        // All 3 matching records across all pages for filteredPersonSummary
+        .mockResolvedValueOnce([
+          {
+            type: TransactionType.EXPENSE,
+            amount: new Prisma.Decimal('100.00'),
+            personId: null,
+            splits: [{ amount: new Prisma.Decimal('60.00') }],
+          },
+          {
+            type: TransactionType.EXPENSE,
+            amount: new Prisma.Decimal('40.50'),
+            personId: p1,
+            splits: [],
+          },
+          {
+            type: TransactionType.INCOME,
+            amount: new Prisma.Decimal('200.00'),
+            personId: p1,
+            splits: [],
+          },
+        ]);
+
+      const result = await service.findAll('user-1', {
+        familyId: 'fam-1',
+        personId: p1,
+        page: 1,
+        limit: 1,
+      });
+
+      expect(prisma.transaction.findMany).toHaveBeenCalledTimes(2);
+      expect(prisma.transaction.findMany).toHaveBeenNthCalledWith(
+        1,
+        expect.objectContaining({
+          where: expect.objectContaining({
+            familyId: 'fam-1',
+            OR: [{ personId: p1 }, { splits: { some: { personId: p1 } } }],
+          }),
+          include: expect.objectContaining({
+            splits: expect.objectContaining({
+              orderBy: { createdAt: 'asc' },
+            }),
+          }),
+        }),
+      );
+      expect((result.data[0] as any).personShareAmount).toBe(60);
+      expect((result.meta as any).filteredPersonSummary).toEqual({
+        personId: p1,
+        totalExpense: 100.5,
+        totalIncome: 200,
+        totalShare: 300.5,
+        transactionCount: 3,
+      });
     });
   });
 });

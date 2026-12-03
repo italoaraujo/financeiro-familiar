@@ -191,10 +191,10 @@ T8 → T9 → T10
 
 **Done when**:
 
-- [ ] `findAll` retorna `splits` normalizados em cada transação
-- [ ] Quando `filter.personId` está presente, busca pessoa única ou participante em `splits`, injeta `personShareAmount` e retorna `meta.filteredPersonSummary` com soma total não paginada
-- [ ] Gate check passes: `cd backend && npx jest test/unit/transactions.service.spec.ts`
-- [ ] Test count: todos os testes anteriores preservados + novos testes de `findAll` aprovados
+- [x] `findAll` retorna `splits` normalizados em cada transação
+- [x] Quando `filter.personId` está presente, busca pessoa única ou participante em `splits`, injeta `personShareAmount` e retorna `meta.filteredPersonSummary` com soma total não paginada
+- [x] Gate check passes: `cd backend && npx jest test/unit/transactions.service.spec.ts`
+- [x] Test count: todos os testes anteriores preservados + novos testes de `findAll` aprovados
 
 **Tests**: unit
 **Gate**: quick

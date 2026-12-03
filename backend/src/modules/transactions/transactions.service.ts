@@ -503,7 +503,12 @@ export class TransactionsService {
     if (filter.accountId) where.accountId = filter.accountId;
     if (filter.creditCardId) where.creditCardId = filter.creditCardId;
     if (filter.categoryId) where.categoryId = filter.categoryId;
-    if (filter.personId) where.personId = filter.personId;
+    if (filter.personId) {
+      where.OR = [
+        { personId: filter.personId },
+        { splits: { some: { personId: filter.personId } } },
+      ];
+    }
     if (filter.type) where.type = filter.type;
     if (filter.status) where.status = filter.status;
 
@@ -537,6 +542,14 @@ export class TransactionsService {
           person: {
             select: { id: true, name: true, color: true, avatarUrl: true },
           },
+          splits: {
+            include: {
+              person: {
+                select: { id: true, name: true, color: true, avatarUrl: true },
+              },
+            },
+            orderBy: { createdAt: 'asc' },
+          },
           user: {
             select: { id: true, name: true, email: true },
           },
@@ -556,6 +569,17 @@ export class TransactionsService {
     // Se isPrivate = true e usuário não é o autor, omite descrição e detalhes
     const sanitized = transactions.map((tx: any) => {
       const flatTags = tx.tags ? tx.tags.map((tt: any) => tt.tag) : [];
+      const normalizedSplits = this.normalizeSplits(tx.splits);
+      const personShareExtra = filter.personId
+        ? {
+            personShareAmount: this.resolvePersonShareAmount(
+              tx,
+              normalizedSplits,
+              filter.personId,
+            ),
+          }
+        : {};
+
       if (tx.isPrivate && tx.userId !== userId) {
         return {
           ...tx,
@@ -563,13 +587,70 @@ export class TransactionsService {
           notes: null,
           category: { ...tx.category, name: 'Privado' },
           tags: [],
+          splits: normalizedSplits,
+          ...personShareExtra,
         };
       }
       return {
         ...tx,
         tags: flatTags,
+        splits: normalizedSplits,
+        ...personShareExtra,
       };
     });
+
+    let filteredPersonSummary:
+      | {
+          personId: string;
+          totalExpense: number;
+          totalIncome: number;
+          totalShare: number;
+          transactionCount: number;
+        }
+      | undefined;
+
+    if (filter.personId) {
+      const allMatching = await this.prisma.transaction.findMany({
+        where,
+        select: {
+          type: true,
+          amount: true,
+          personId: true,
+          splits: {
+            where: { personId: filter.personId },
+            select: { amount: true },
+          },
+        },
+      });
+
+      let totalExpense = new Prisma.Decimal(0);
+      let totalIncome = new Prisma.Decimal(0);
+      let totalShare = new Prisma.Decimal(0);
+
+      for (const item of allMatching as any[]) {
+        const share =
+          item.personId === filter.personId
+            ? new Prisma.Decimal(item.amount)
+            : item.splits?.[0]
+              ? new Prisma.Decimal(item.splits[0].amount)
+              : new Prisma.Decimal(0);
+
+        totalShare = totalShare.plus(share);
+        if (item.type === TransactionType.EXPENSE) {
+          totalExpense = totalExpense.plus(share);
+        } else if (item.type === TransactionType.INCOME) {
+          totalIncome = totalIncome.plus(share);
+        }
+      }
+
+      filteredPersonSummary = {
+        personId: filter.personId,
+        totalExpense: Number(totalExpense.toFixed(2)),
+        totalIncome: Number(totalIncome.toFixed(2)),
+        totalShare: Number(totalShare.toFixed(2)),
+        transactionCount: allMatching.length,
+      };
+    }
 
     return {
       data: sanitized,
@@ -578,6 +659,7 @@ export class TransactionsService {
         page,
         limit,
         totalPages: Math.ceil(total / limit),
+        ...(filteredPersonSummary ? { filteredPersonSummary } : {}),
       },
     };
   }
@@ -670,6 +752,14 @@ export class TransactionsService {
           },
           person: {
             select: { id: true, name: true, color: true, avatarUrl: true },
+          },
+          splits: {
+            include: {
+              person: {
+                select: { id: true, name: true, color: true, avatarUrl: true },
+              },
+            },
+            orderBy: { createdAt: 'asc' },
           },
           user: {
             select: { id: true, name: true, email: true },
@@ -861,6 +951,29 @@ export class TransactionsService {
     });
 
     return grouped.map((item: any) => item.description);
+  }
+
+  private normalizeSplits(splits: any[] | undefined): any[] {
+    if (!Array.isArray(splits)) {
+      return [];
+    }
+    return splits.map((split) => ({
+      ...split,
+      amount: Number(split.amount),
+      percentage: split.percentage != null ? Number(split.percentage) : null,
+    }));
+  }
+
+  private resolvePersonShareAmount(
+    tx: any,
+    normalizedSplits: any[],
+    personId: string,
+  ): number {
+    if (tx.personId === personId) {
+      return Number(tx.amount);
+    }
+    const matched = normalizedSplits.find((split) => split.personId === personId);
+    return matched ? Number(matched.amount) : 0;
   }
 
   private async validateFamilyPeople(
