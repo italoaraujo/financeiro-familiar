@@ -269,6 +269,7 @@ describe('ReportsService', () => {
       expect(csv).toContain('"Pessoas / Rateio"');
       expect(csv).toContain('"Ana (R$ 60.00); João (R$ 40.00)"');
       expect(csv).toContain('"\'=Pedro"');
+      expect(csv).toContain('"tx-unassigned","2026-09-03","EXPENSE","Mercado","Alimentação","","Nubank","",50,"COMPLETED","Titular",""');
       expect(prisma.transaction.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
           include: expect.objectContaining({
