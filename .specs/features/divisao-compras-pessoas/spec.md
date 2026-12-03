@@ -157,7 +157,7 @@ Usuários no contexto familiar atualmente só conseguem atribuir uma única pess
 | SPLIT-07 | P1: Agregar Rateio na Fatura do Cartão | Phase 2 | Verified |
 | SPLIT-08 | P2: Exportar Pessoas / Rateio no CSV de Relatórios | Phase 2 | Verified |
 | SPLIT-09 | P1: Filtrar e Visualizar Rateio no Extrato | Phase 3 | Verified |
-| SPLIT-10 | P1: Agregar Rateio na Fatura do Cartão | Phase 3 | Pending |
+| SPLIT-10 | P1: Agregar Rateio na Fatura do Cartão | Phase 3 | Verified |
 
 **Coverage:** 10 total, 10 mapped to tasks, 0 unmapped.
 

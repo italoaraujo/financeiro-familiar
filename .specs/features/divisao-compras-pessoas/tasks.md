@@ -322,8 +322,8 @@ T8 → T9 → T10
 
 **Done when**:
 
-- [ ] Lançamentos divididos no modal de fatura exibem badges coloridos com `Nome: R$ X,XX` mantendo fallback para `tx.person`
-- [ ] Gate check passes: `cd backend && npx prisma validate && npx prisma generate && npm test && npm run build && cd ../frontend && npm run lint && npm run build`
+- [x] Lançamentos divididos no modal de fatura exibem badges coloridos com `Nome: R$ X,XX` mantendo fallback para `tx.person`
+- [x] Gate check passes: `cd backend && npx prisma validate && npx prisma generate && npm test && npm run build && cd ../frontend && npm run lint && npm run build`
 
 **Tests**: none
 **Gate**: build
