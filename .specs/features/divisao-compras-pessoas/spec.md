@@ -6,10 +6,10 @@ Usuários no contexto familiar atualmente só conseguem atribuir uma única pess
 
 ## Goals
 
-- [ ] Permitir dividir despesas do contexto familiar (em Conta Bancária/Dinheiro ou Cartão de Crédito à vista e parcelado) entre 2 ou mais pessoas da família usando um único lançamento (ou um por parcela), mantendo conciliação exata com saldos e faturas.
-- [ ] Suportar três modos de divisão com precisão decimal exata (`DECIMAL(15, 2)`): Igualitária, Personalizada por Valor (R$) e Personalizada por Percentual (%).
-- [ ] Permitir editar posteriormente a pessoa ou o rateio no modal de edição do lançamento com propagação automática para todas as parcelas ativas.
-- [ ] Exibir o rateio no Extrato (com filtro por pessoa e resumo total da parte filtrada), na "Divisão de Gastos por Pessoa" da Fatura do Cartão e na exportação CSV.
+- [x] Permitir dividir despesas do contexto familiar (em Conta Bancária/Dinheiro ou Cartão de Crédito à vista e parcelado) entre 2 ou mais pessoas da família usando um único lançamento (ou um por parcela), mantendo conciliação exata com saldos e faturas.
+- [x] Suportar três modos de divisão com precisão decimal exata (`DECIMAL(15, 2)`): Igualitária, Personalizada por Valor (R$) e Personalizada por Percentual (%).
+- [x] Permitir editar posteriormente a pessoa ou o rateio no modal de edição do lançamento com propagação automática para todas as parcelas ativas.
+- [x] Exibir o rateio no Extrato (com filtro por pessoa e resumo total da parte filtrada), na "Divisão de Gastos por Pessoa" da Fatura do Cartão e na exportação CSV.
 
 ## Out of Scope
 
@@ -165,6 +165,6 @@ Usuários no contexto familiar atualmente só conseguem atribuir uma única pess
 
 ## Success Criteria
 
-- [ ] Todas as 10 requisições/requisitos (`SPLIT-01` a `SPLIT-10`) implementadas com testes unitários cobrindo caminhos felizes, bordas e erros (400, 403, 404).
-- [ ] Conciliação garantida: soma exata de cotas por transação e por parcela (`DECIMAL(15, 2)`) sem divergência de centavos.
-- [ ] `npx prisma validate`, `npx prisma generate`, `npm test` e `npm run build` no backend, mais `npm run lint` e `npm run build` no frontend passam com saída 0.
+- [x] Todas as 10 requisições/requisitos (`SPLIT-01` a `SPLIT-10`) implementadas com testes unitários cobrindo caminhos felizes, bordas e erros (400, 403, 404).
+- [x] Conciliação garantida: soma exata de cotas por transação e por parcela (`DECIMAL(15, 2)`) sem divergência de centavos.
+- [x] `npx prisma validate`, `npx prisma generate`, `npm test` e `npm run build` no backend, mais `npm run lint` e `npm run build` no frontend passam com saída 0.

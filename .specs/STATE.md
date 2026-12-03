@@ -268,21 +268,21 @@
 
 ## Current Execution State
 
-- **Active Feature**: `favorito-conta-cartao`
-- **Total Tasks**: 9
-- **Completed Tasks**: 9 / 9 (100%)
+- **Active Feature**: `divisao-compras-pessoas`
+- **Total Tasks**: 10
+- **Completed Tasks**: 10 / 10 (100%)
 - **Status**: **COMPLETE**
-- **Build Status**: Backend `prisma validate/generate` e `npm run build` limpos; suíte Jest aprovada (32 suites, 398/398 testes, +52 novos); Frontend `npm run lint` (0 erros) e `npm run build` Next.js 16.3.8 Turbopack limpos (13/13 páginas)
-- **Gates Verified**: `validate_spec.py --strict` (0 errors, 0 warnings), `validate_tasks.py` (0 errors), `validate_state.py` (0 errors), Discrimination Sensor (3/3 killed)
+- **Build Status**: Backend `prisma validate/generate` e `npm run build` limpos; suíte Jest aprovada (33 suites, 447/447 testes, +1 suite / +49 novos); Frontend `npm run lint` (0 erros) e `npm run build` Next.js 16.3.8 Turbopack limpos (13 páginas)
+- **Gates Verified**: `validate_spec.py --strict` (0 errors, 0 warnings), `validate_tasks.py` (0 errors), `validate_state.py` (0 errors), Discrimination Sensor (7/7 killed)
 
 ## Handoff
 
-- **Feature**: .specs/features/favorito-conta-cartao
-- **Phase / Task**: Phase 3 / T9 (All 9 tasks complete & Independent Verifier PASS)
-- **Completed**: T1 (`63acbc8`, Prisma schema), T2 (`856b37d`, `AccountsService` + testes), T3 (`7579c8b`, `AccountsController` + testes), T4 (`c794daf`, `CreditCardsService` + testes), T5 (`a3eae06`, `CreditCardsController` + testes), T6 (`bfe91db`, `/accounts`), T7 (`e1fb521`, `/cards`), T8 (`d17f77f`, `/transactions`), T9 (`2bb2d28`, `/goals`)
+- **Feature**: .specs/features/divisao-compras-pessoas
+- **Phase / Task**: Phase 3 / T10 (All 10 tasks complete & Independent Verifier PASS)
+- **Completed**: T1 (`f80df0b`, Prisma schema), T2 (`a031e73`, `split-calculator.util.ts` + testes), T3 (`cfacb8c`, DTOs + testes), T4 (`5756f02`, `TransactionsService.create` + testes), T5 (`89fd2e6`, `TransactionsService.findAll` + testes), T6 (`a702d28`, `TransactionsService.update` + Swagger + testes), T7 (`83a3e8d`, `CreditCardsService` & `ReportsService` + testes), T8 (`528a376`, `PersonSplitSelector`), T9 (`1e7d482`, `/transactions`), T10 (`f2aeb55`, `/cards`), Fix `SPLIT-08` (`e0bda35`, CSV unassigned assertion)
 - **In-progress**: None
-- **Next step**: Revisão do usuário e push/merge conforme autorizado
+- **Next step**: Revisão do usuário, sincronização do schema no banco via `prisma db push` (ou restart do container `api`), e push/merge conforme autorizado
 - **Blockers**: none
 - **Uncommitted files**: none
-- **Branch**: favorito_conta_cartao
+- **Branch**: feature/divir_compras
 
