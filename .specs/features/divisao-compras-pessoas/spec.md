@@ -153,7 +153,7 @@ Usuários no contexto familiar atualmente só conseguem atribuir uma única pess
 | SPLIT-03 | P1: Criar Despesa Dividida em Conta ou Cartão | Phase 2 | Verified |
 | SPLIT-04 | P1: Criar Despesa Dividida em Conta ou Cartão | Phase 2 | Verified |
 | SPLIT-05 | P1: Filtrar e Visualizar Rateio no Extrato | Phase 2 | Verified |
-| SPLIT-06 | P2: Editar Pessoa ou Rateio Posteriormente | Phase 2 | Pending |
+| SPLIT-06 | P2: Editar Pessoa ou Rateio Posteriormente | Phase 2 | Verified |
 | SPLIT-07 | P1: Agregar Rateio na Fatura do Cartão | Phase 2 | Pending |
 | SPLIT-08 | P2: Exportar Pessoas / Rateio no CSV de Relatórios | Phase 2 | Pending |
 | SPLIT-09 | P1: Filtrar e Visualizar Rateio no Extrato | Phase 3 | Pending |

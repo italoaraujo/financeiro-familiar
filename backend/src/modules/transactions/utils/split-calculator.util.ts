@@ -45,6 +45,41 @@ function fromCents(cents: number): Prisma.Decimal {
   return new Prisma.Decimal(cents).dividedBy(100);
 }
 
+function distributeCentsHamilton(
+  totalCents: number,
+  exactCentsList: Prisma.Decimal[],
+): number[] {
+  const floors: number[] = [];
+  const remainders: { idx: number; rem: Prisma.Decimal }[] = [];
+  let floorSum = 0;
+
+  exactCentsList.forEach((exactCents, idx) => {
+    const floored = exactCents.floor().toNumber();
+    floors.push(floored);
+    floorSum += floored;
+    remainders.push({ idx, rem: exactCents.minus(floored) });
+  });
+
+  const remainingCents = totalCents - floorSum;
+  remainders.sort((a, b) => {
+    const cmp = b.rem.comparedTo(a.rem);
+    return cmp !== 0 ? cmp : a.idx - b.idx;
+  });
+
+  const centsByIdx = [...floors];
+  for (let k = 0; k < remainingCents; k++) {
+    centsByIdx[remainders[k].idx] += 1;
+  }
+
+  for (const cents of centsByIdx) {
+    if (cents < 1) {
+      throw new BadRequestException(MIN_SHARE_ERROR);
+    }
+  }
+
+  return centsByIdx;
+}
+
 /**
  * Calculates exact per-person split amounts and display percentages using Prisma.Decimal.
  */
@@ -139,43 +174,50 @@ export function calculateSplits(
     }
 
     const totalCents = toCents(totalAmount);
-    const floors: number[] = [];
-    const remainders: { idx: number; rem: Prisma.Decimal }[] = [];
-    let floorSum = 0;
+    const centsByIdx = distributeCentsHamilton(
+      totalCents,
+      percentages.map((pct) => totalAmount.times(pct)),
+    );
 
-    percentages.forEach((pct, idx) => {
-      // exact cents = (totalAmount * 100) * (pct / 100) = totalAmount * pct
-      const exactCents = totalAmount.times(pct);
-      const floored = exactCents.floor().toNumber();
-      floors.push(floored);
-      floorSum += floored;
-      remainders.push({ idx, rem: exactCents.minus(floored) });
-    });
-
-    const remainingCents = totalCents - floorSum;
-    remainders.sort((a, b) => {
-      const cmp = b.rem.comparedTo(a.rem);
-      return cmp !== 0 ? cmp : a.idx - b.idx;
-    });
-
-    const centsByIdx = [...floors];
-    for (let k = 0; k < remainingCents; k++) {
-      centsByIdx[remainders[k].idx] += 1;
-    }
-
-    return items.map((item, idx) => {
-      if (centsByIdx[idx] < 1) {
-        throw new BadRequestException(MIN_SHARE_ERROR);
-      }
-      return {
-        personId: item.personId,
-        amount: fromCents(centsByIdx[idx]),
-        percentage: percentages[idx].toDecimalPlaces(2),
-      };
-    });
+    return items.map((item, idx) => ({
+      personId: item.personId,
+      amount: fromCents(centsByIdx[idx]),
+      percentage: percentages[idx].toDecimalPlaces(2),
+    }));
   }
 
   throw new BadRequestException(`Modo de rateio inválido: ${String(splitMode)}`);
+}
+
+/**
+ * Scales a validated FIXED split set from baseTotal to targetAmount using Hamilton rounding.
+ */
+export function scaleSplitsToAmount(
+  targetAmount: Prisma.Decimal,
+  baseSplits: CalculatedSplit[],
+  baseTotal: Prisma.Decimal,
+): CalculatedSplit[] {
+  if (targetAmount.equals(baseTotal)) {
+    return baseSplits;
+  }
+  const targetCents = toCents(targetAmount);
+  const centsByIdx = distributeCentsHamilton(
+    targetCents,
+    baseSplits.map((split) => targetAmount.times(100).times(split.amount).dividedBy(baseTotal)),
+  );
+
+  return baseSplits.map((split, idx) => {
+    const amount = fromCents(centsByIdx[idx]);
+    const percentage = amount
+      .dividedBy(targetAmount)
+      .times(100)
+      .toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP);
+    return {
+      personId: split.personId,
+      amount,
+      percentage,
+    };
+  });
 }
 
 interface FlowEdge {

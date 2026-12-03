@@ -27,6 +27,7 @@ import {
   allocateSplitsAcrossInstallments,
   CalculatedSplit,
   calculateSplits,
+  scaleSplitsToAmount,
 } from './utils/split-calculator.util';
 
 process.env.TZ = process.env.TZ || 'America/Sao_Paulo';
@@ -740,6 +741,15 @@ export class TransactionsService {
         }
       }
 
+      const hasAttributionUpdate =
+        dto.personId !== undefined ||
+        dto.splitMode !== undefined ||
+        dto.splits !== undefined;
+
+      if (hasAttributionUpdate) {
+        await this.applyTransactionAttributionUpdate(tx, transaction, targetIds, dto);
+      }
+
       const updated = await tx.transaction.findUnique({
         where: { id },
         include: {
@@ -783,6 +793,7 @@ export class TransactionsService {
       return {
         ...updated,
         tags: flatTags,
+        splits: this.normalizeSplits((updated as any).splits),
       };
     });
   }
@@ -974,6 +985,123 @@ export class TransactionsService {
     }
     const matched = normalizedSplits.find((split) => split.personId === personId);
     return matched ? Number(matched.amount) : 0;
+  }
+
+  private async applyTransactionAttributionUpdate(
+    tx: Prisma.TransactionClient,
+    transaction: any,
+    targetIds: string[],
+    dto: UpdateTransactionDto,
+  ): Promise<void> {
+    if (transaction.type === TransactionType.TRANSFER) {
+      throw new BadRequestException(
+        'Não é possível atribuir pessoas ou rateio a transferências',
+      );
+    }
+
+    if (!transaction.familyId) {
+      throw new BadRequestException(
+        'Atribuição de pessoa ou rateio só é permitida em lançamentos familiares',
+      );
+    }
+
+    const hasNonNullSplitFields =
+      (dto.splitMode !== undefined && dto.splitMode !== null) ||
+      (dto.splits !== undefined && dto.splits !== null);
+    const hasNonNullPersonId = dto.personId !== undefined && dto.personId !== null;
+
+    if (hasNonNullPersonId && hasNonNullSplitFields) {
+      throw new BadRequestException('Informe personId ou splitMode/splits, nunca ambos');
+    }
+
+    if (hasNonNullSplitFields) {
+      if (!dto.splitMode || !dto.splits) {
+        throw new BadRequestException('splitMode e splits devem ser informados juntos');
+      }
+      if (transaction.type !== TransactionType.EXPENSE) {
+        throw new BadRequestException('Divisão entre pessoas só é permitida para despesas');
+      }
+
+      const editedAmount = new Prisma.Decimal(transaction.amount);
+      const baseSplits = calculateSplits(editedAmount, dto.splitMode, dto.splits);
+      await this.validateFamilyPeople(
+        tx,
+        transaction.familyId,
+        baseSplits.map((s) => s.personId),
+      );
+
+      let siblings: { id: string; amount: Prisma.Decimal }[] = [
+        { id: transaction.id, amount: editedAmount },
+      ];
+      if (targetIds.length > 1) {
+        const fetched = await tx.transaction.findMany({
+          where: { id: { in: targetIds } },
+          select: { id: true, amount: true },
+          orderBy: [{ installmentNumber: 'asc' }, { createdAt: 'asc' }],
+        });
+        if (fetched.length > 0) {
+          siblings = fetched;
+        }
+      }
+
+      const perSiblingSplits = siblings.map((sib) => {
+        const sibAmount = new Prisma.Decimal(sib.amount ?? editedAmount);
+        if (dto.splitMode === SplitMode.FIXED) {
+          return {
+            id: sib.id,
+            splits: scaleSplitsToAmount(sibAmount, baseSplits, editedAmount),
+          };
+        }
+        return {
+          id: sib.id,
+          splits: calculateSplits(sibAmount, dto.splitMode!, dto.splits!),
+        };
+      });
+
+      await tx.transactionSplit.deleteMany({
+        where: { transactionId: { in: targetIds } },
+      });
+      await tx.transaction.updateMany({
+        where: { id: { in: targetIds } },
+        data: { personId: null, splitMode: dto.splitMode },
+      });
+      for (const entry of perSiblingSplits) {
+        await this.persistTransactionSplits(tx, entry.id, entry.splits);
+      }
+      return;
+    }
+
+    if (hasNonNullPersonId) {
+      const person = await tx.person.findUnique({
+        where: { id: dto.personId! },
+      });
+      if (!person || person.deletedAt) {
+        throw new NotFoundException('Pessoa informada não encontrada');
+      }
+      if (person.familyId !== transaction.familyId) {
+        throw new ForbiddenException(
+          'A pessoa selecionada não pertence a este grupo familiar',
+        );
+      }
+
+      await tx.transactionSplit.deleteMany({
+        where: { transactionId: { in: targetIds } },
+      });
+      await tx.transaction.updateMany({
+        where: { id: { in: targetIds } },
+        data: { personId: dto.personId!, splitMode: null },
+      });
+      return;
+    }
+
+    // Clear attribution (nulls)
+    await tx.transactionSplit.deleteMany({
+      where: { transactionId: { in: targetIds } },
+    });
+    await tx.transaction.updateMany({
+      where: { id: { in: targetIds } },
+      data: { personId: null, splitMode: null },
+    });
   }
 
   private async validateFamilyPeople(

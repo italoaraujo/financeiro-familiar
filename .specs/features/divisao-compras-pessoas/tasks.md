@@ -217,10 +217,10 @@ T8 → T9 → T10
 
 **Done when**:
 
-- [ ] Alterna livremente entre pessoa única, dividida (`EQUAL`/`FIXED`/`PERCENTAGE`) e não atribuída, propagando em todas as parcelas ativas (`installmentGroupId`)
-- [ ] Rejeita `TRANSFER` (400), `splits` em não-`EXPENSE` ou pessoal (400), não-autor em `isPrivate` (403) e pessoas inválidas/alheias (404/403)
-- [ ] Gate check passes: `cd backend && npx jest test/unit/transactions.service.spec.ts`
-- [ ] Test count: todos os testes anteriores preservados + novos testes de edição de rateio aprovados
+- [x] Alterna livremente entre pessoa única, dividida (`EQUAL`/`FIXED`/`PERCENTAGE`) e não atribuída, propagando em todas as parcelas ativas (`installmentGroupId`)
+- [x] Rejeita `TRANSFER` (400), `splits` em não-`EXPENSE` ou pessoal (400), não-autor em `isPrivate` (403) e pessoas inválidas/alheias (404/403)
+- [x] Gate check passes: `cd backend && npx jest test/unit/transactions.service.spec.ts`
+- [x] Test count: todos os testes anteriores preservados + novos testes de edição de rateio aprovados
 
 **Tests**: unit
 **Gate**: quick

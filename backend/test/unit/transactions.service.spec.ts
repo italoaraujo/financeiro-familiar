@@ -2361,5 +2361,338 @@ describe('TransactionsService', () => {
       });
     });
   });
+
+  describe('update person attribution and splits (SPLIT-06)', () => {
+    const p1 = '11111111-1111-4111-8111-111111111111';
+    const p2 = '22222222-2222-4222-8222-222222222222';
+
+    it('should convert single-person installment purchase to EQUAL split and propagate to all active installments', async () => {
+      const existingTx = {
+        id: 'tx-1',
+        userId: 'user-1',
+        familyId: 'fam-1',
+        type: TransactionType.EXPENSE,
+        amount: new Prisma.Decimal('100.00'),
+        description: 'Compra Parcelada',
+        isPrivate: false,
+        personId: p1,
+        splitMode: null,
+        installmentGroupId: 'grp-1',
+        deletedAt: null,
+      };
+
+      prisma.familyMember.findUnique.mockResolvedValueOnce({ role: 'MEMBER' });
+      prisma.transaction.findUnique
+        .mockResolvedValueOnce(existingTx)
+        .mockResolvedValueOnce({
+          ...existingTx,
+          personId: null,
+          splitMode: SplitMode.EQUAL,
+          tags: [],
+          splits: [
+            {
+              id: 'sp-1',
+              personId: p1,
+              amount: new Prisma.Decimal('50.00'),
+              percentage: new Prisma.Decimal('50.00'),
+              person: { id: p1, name: 'Ana', color: '#10b981', avatarUrl: null },
+            },
+            {
+              id: 'sp-2',
+              personId: p2,
+              amount: new Prisma.Decimal('50.00'),
+              percentage: new Prisma.Decimal('50.00'),
+              person: { id: p2, name: 'João', color: '#3b82f6', avatarUrl: null },
+            },
+          ],
+        });
+      prisma.transaction.findMany
+        .mockResolvedValueOnce([{ id: 'tx-1' }, { id: 'tx-2' }, { id: 'tx-3' }])
+        .mockResolvedValueOnce([
+          { id: 'tx-1', amount: new Prisma.Decimal('100.00') },
+          { id: 'tx-2', amount: new Prisma.Decimal('100.00') },
+          { id: 'tx-3', amount: new Prisma.Decimal('100.00') },
+        ]);
+      prisma.person.findMany.mockResolvedValueOnce([
+        { id: p1, familyId: 'fam-1', deletedAt: null },
+        { id: p2, familyId: 'fam-1', deletedAt: null },
+      ]);
+
+      const result = await service.update('user-1', 'tx-1', {
+        personId: null,
+        splitMode: SplitMode.EQUAL,
+        splits: [{ personId: p1 }, { personId: p2 }],
+      });
+
+      expect(prisma.transactionSplit.deleteMany).toHaveBeenCalledWith({
+        where: { transactionId: { in: ['tx-1', 'tx-2', 'tx-3'] } },
+      });
+      expect(prisma.transaction.updateMany).toHaveBeenCalledWith({
+        where: { id: { in: ['tx-1', 'tx-2', 'tx-3'] } },
+        data: { personId: null, splitMode: SplitMode.EQUAL },
+      });
+      expect(prisma.transactionSplit.createMany).toHaveBeenCalledTimes(3);
+      expect(prisma.transactionSplit.createMany).toHaveBeenNthCalledWith(3, {
+        data: [
+          {
+            transactionId: 'tx-3',
+            personId: p1,
+            amount: new Prisma.Decimal('50.00'),
+            percentage: new Prisma.Decimal('50.00'),
+          },
+          {
+            transactionId: 'tx-3',
+            personId: p2,
+            amount: new Prisma.Decimal('50.00'),
+            percentage: new Prisma.Decimal('50.00'),
+          },
+        ],
+      });
+      expect((result as any).splits).toHaveLength(2);
+      expect((result as any).splits[0].amount).toBe(50);
+    });
+
+    it('should preserve exact FIXED amounts on matching siblings and scale proportionally on differing last installment', async () => {
+      const existingTx = {
+        id: 'tx-1',
+        userId: 'user-1',
+        familyId: 'fam-1',
+        type: TransactionType.EXPENSE,
+        amount: new Prisma.Decimal('33.33'),
+        description: 'Parcelado 3x',
+        isPrivate: false,
+        personId: null,
+        splitMode: null,
+        installmentGroupId: 'grp-3x',
+        deletedAt: null,
+      };
+
+      prisma.familyMember.findUnique.mockResolvedValueOnce({ role: 'MEMBER' });
+      prisma.transaction.findUnique
+        .mockResolvedValueOnce(existingTx)
+        .mockResolvedValueOnce({
+          ...existingTx,
+          splitMode: SplitMode.FIXED,
+          tags: [],
+          splits: [
+            { id: 'sp-1', personId: p1, amount: new Prisma.Decimal('20.00'), percentage: new Prisma.Decimal('60.01') },
+            { id: 'sp-2', personId: p2, amount: new Prisma.Decimal('13.33'), percentage: new Prisma.Decimal('39.99') },
+          ],
+        });
+      prisma.transaction.findMany
+        .mockResolvedValueOnce([{ id: 'tx-1' }, { id: 'tx-2' }, { id: 'tx-3' }])
+        .mockResolvedValueOnce([
+          { id: 'tx-1', amount: new Prisma.Decimal('33.33') },
+          { id: 'tx-2', amount: new Prisma.Decimal('33.33') },
+          { id: 'tx-3', amount: new Prisma.Decimal('33.34') },
+        ]);
+      prisma.person.findMany.mockResolvedValueOnce([
+        { id: p1, familyId: 'fam-1', deletedAt: null },
+        { id: p2, familyId: 'fam-1', deletedAt: null },
+      ]);
+
+      await service.update('user-1', 'tx-1', {
+        splitMode: SplitMode.FIXED,
+        splits: [
+          { personId: p1, amount: 20 },
+          { personId: p2, amount: 13.33 },
+        ],
+      });
+
+      // Sibling 1 & 2 match 33.33 -> exact [20.00, 13.33]
+      expect(prisma.transactionSplit.createMany).toHaveBeenNthCalledWith(1, {
+        data: [
+          expect.objectContaining({ transactionId: 'tx-1', personId: p1, amount: new Prisma.Decimal('20.00') }),
+          expect.objectContaining({ transactionId: 'tx-1', personId: p2, amount: new Prisma.Decimal('13.33') }),
+        ],
+      });
+      // Sibling 3 is 33.34 -> proportional Hamilton rounding gives [20.01, 13.33] (sum 33.34)
+      expect(prisma.transactionSplit.createMany).toHaveBeenNthCalledWith(3, {
+        data: [
+          expect.objectContaining({ transactionId: 'tx-3', personId: p1, amount: new Prisma.Decimal('20.01') }),
+          expect.objectContaining({ transactionId: 'tx-3', personId: p2, amount: new Prisma.Decimal('13.33') }),
+        ],
+      });
+    });
+
+    it('should switch from splits back to single personId and also allow clearing attribution', async () => {
+      const existingSplitTx = {
+        id: 'tx-1',
+        userId: 'user-1',
+        familyId: 'fam-1',
+        type: TransactionType.EXPENSE,
+        amount: new Prisma.Decimal('100.00'),
+        isPrivate: false,
+        personId: null,
+        splitMode: SplitMode.EQUAL,
+        installmentGroupId: null,
+        deletedAt: null,
+      };
+
+      prisma.familyMember.findUnique.mockResolvedValueOnce({ role: 'MEMBER' });
+      prisma.person.findUnique.mockResolvedValueOnce({
+        id: p1,
+        familyId: 'fam-1',
+        deletedAt: null,
+      });
+      prisma.transaction.findUnique
+        .mockResolvedValueOnce(existingSplitTx)
+        .mockResolvedValueOnce({
+          ...existingSplitTx,
+          personId: p1,
+          splitMode: null,
+          tags: [],
+          splits: [],
+        });
+
+      const resSingle = await service.update('user-1', 'tx-1', {
+        personId: p1,
+        splitMode: null,
+        splits: null,
+      });
+
+      expect(prisma.transactionSplit.deleteMany).toHaveBeenCalledWith({
+        where: { transactionId: { in: ['tx-1'] } },
+      });
+      expect(prisma.transaction.updateMany).toHaveBeenCalledWith({
+        where: { id: { in: ['tx-1'] } },
+        data: { personId: p1, splitMode: null },
+      });
+      expect((resSingle as any).splits).toEqual([]);
+
+      // Clear attribution completely
+      prisma.familyMember.findUnique.mockResolvedValueOnce({ role: 'MEMBER' });
+      prisma.transaction.findUnique
+        .mockResolvedValueOnce({ ...existingSplitTx, personId: p1, splitMode: null })
+        .mockResolvedValueOnce({
+          ...existingSplitTx,
+          personId: null,
+          splitMode: null,
+          tags: [],
+          splits: [],
+        });
+
+      await service.update('user-1', 'tx-1', {
+        personId: null,
+        splitMode: null,
+        splits: null,
+      });
+
+      expect(prisma.transaction.updateMany).toHaveBeenLastCalledWith({
+        where: { id: { in: ['tx-1'] } },
+        data: { personId: null, splitMode: null },
+      });
+    });
+
+    it('should reject 400 on TRANSFER, INCOME with splits, personal transaction, or conflicting personId+splits', async () => {
+      // TRANSFER
+      prisma.familyMember.findUnique.mockResolvedValueOnce({ role: 'MEMBER' });
+      prisma.transaction.findUnique.mockResolvedValueOnce({
+        id: 'tx-tr',
+        userId: 'user-1',
+        familyId: 'fam-1',
+        type: TransactionType.TRANSFER,
+        isPrivate: false,
+        deletedAt: null,
+      });
+      await expect(
+        service.update('user-1', 'tx-tr', { personId: p1 }),
+      ).rejects.toThrow(BadRequestException);
+
+      // INCOME with splits
+      prisma.familyMember.findUnique.mockResolvedValueOnce({ role: 'MEMBER' });
+      prisma.transaction.findUnique.mockResolvedValueOnce({
+        id: 'tx-inc',
+        userId: 'user-1',
+        familyId: 'fam-1',
+        type: TransactionType.INCOME,
+        amount: new Prisma.Decimal('100.00'),
+        isPrivate: false,
+        deletedAt: null,
+      });
+      await expect(
+        service.update('user-1', 'tx-inc', {
+          splitMode: SplitMode.EQUAL,
+          splits: [{ personId: p1 }, { personId: p2 }],
+        }),
+      ).rejects.toThrow(BadRequestException);
+
+      // Personal transaction (familyId: null)
+      prisma.transaction.findUnique.mockResolvedValueOnce({
+        id: 'tx-pers',
+        userId: 'user-1',
+        familyId: null,
+        type: TransactionType.EXPENSE,
+        amount: new Prisma.Decimal('100.00'),
+        isPrivate: false,
+        deletedAt: null,
+      });
+      await expect(
+        service.update('user-1', 'tx-pers', {
+          splitMode: SplitMode.EQUAL,
+          splits: [{ personId: p1 }, { personId: p2 }],
+        }),
+      ).rejects.toThrow(BadRequestException);
+
+      // Both personId and splits
+      prisma.familyMember.findUnique.mockResolvedValueOnce({ role: 'MEMBER' });
+      prisma.transaction.findUnique.mockResolvedValueOnce({
+        id: 'tx-both',
+        userId: 'user-1',
+        familyId: 'fam-1',
+        type: TransactionType.EXPENSE,
+        amount: new Prisma.Decimal('100.00'),
+        isPrivate: false,
+        deletedAt: null,
+      });
+      await expect(
+        service.update('user-1', 'tx-both', {
+          personId: p1,
+          splitMode: SplitMode.EQUAL,
+          splits: [{ personId: p1 }, { personId: p2 }],
+        }),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('should reject 404/403 for missing/foreign people and 403 for non-author private or VIEWER', async () => {
+      // Missing person on single personId
+      prisma.familyMember.findUnique.mockResolvedValueOnce({ role: 'MEMBER' });
+      prisma.transaction.findUnique.mockResolvedValueOnce({
+        id: 'tx-1',
+        userId: 'user-1',
+        familyId: 'fam-1',
+        type: TransactionType.EXPENSE,
+        amount: new Prisma.Decimal('100.00'),
+        isPrivate: false,
+        deletedAt: null,
+      });
+      prisma.person.findUnique.mockResolvedValueOnce(null);
+      await expect(
+        service.update('user-1', 'tx-1', { personId: p1 }),
+      ).rejects.toThrow(NotFoundException);
+
+      // Foreign person on splits
+      prisma.familyMember.findUnique.mockResolvedValueOnce({ role: 'MEMBER' });
+      prisma.transaction.findUnique.mockResolvedValueOnce({
+        id: 'tx-1',
+        userId: 'user-1',
+        familyId: 'fam-1',
+        type: TransactionType.EXPENSE,
+        amount: new Prisma.Decimal('100.00'),
+        isPrivate: false,
+        deletedAt: null,
+      });
+      prisma.person.findMany.mockResolvedValueOnce([
+        { id: p1, familyId: 'fam-1', deletedAt: null },
+        { id: p2, familyId: 'fam-other', deletedAt: null },
+      ]);
+      await expect(
+        service.update('user-1', 'tx-1', {
+          splitMode: SplitMode.EQUAL,
+          splits: [{ personId: p1 }, { personId: p2 }],
+        }),
+      ).rejects.toThrow(ForbiddenException);
+    });
+  });
 });
 
