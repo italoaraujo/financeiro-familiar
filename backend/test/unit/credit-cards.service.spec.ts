@@ -971,6 +971,14 @@ describe('CreditCardsService', () => {
               person: {
                 select: { id: true, name: true, color: true, avatarUrl: true },
               },
+              splits: {
+                include: {
+                  person: {
+                    select: { id: true, name: true, color: true, avatarUrl: true },
+                  },
+                },
+                orderBy: { createdAt: 'asc' },
+              },
             },
             orderBy: { transactionDate: 'desc' },
           },
@@ -1047,6 +1055,84 @@ describe('CreditCardsService', () => {
           description: 'Pagamento de Fatura Nubank (2026-12)',
         },
       ]);
+    });
+
+    it('should aggregate split amounts into personBreakdown/personTotals alongside single-person and unassigned items (SPLIT-07)', async () => {
+      prisma.creditCardInvoice.findUnique.mockResolvedValue({
+        id: 'inv-split',
+        referenceMonth: '2026-10',
+        totalAmount: new Prisma.Decimal(350),
+        paidAmount: new Prisma.Decimal(0),
+        creditCard: {
+          id: 'card-1',
+          userId: 'user-1',
+          familyId: 'fam-1',
+        },
+        transactions: [
+          {
+            id: 'tx-split',
+            amount: new Prisma.Decimal('200.00'),
+            personId: null,
+            person: null,
+            splits: [
+              {
+                id: 'sp-1',
+                personId: 'p-ana',
+                amount: new Prisma.Decimal('140.00'),
+                percentage: new Prisma.Decimal('70.00'),
+                person: { id: 'p-ana', name: 'Ana', color: '#10b981', avatarUrl: null },
+              },
+              {
+                id: 'sp-2',
+                personId: 'p-joao',
+                amount: new Prisma.Decimal('60.00'),
+                percentage: new Prisma.Decimal('30.00'),
+                person: { id: 'p-joao', name: 'João', color: '#3b82f6', avatarUrl: null },
+              },
+            ],
+          },
+          {
+            id: 'tx-single',
+            amount: new Prisma.Decimal('100.00'),
+            personId: 'p-ana',
+            person: { id: 'p-ana', name: 'Ana', color: '#10b981', avatarUrl: null },
+            splits: [],
+          },
+          {
+            id: 'tx-unassigned',
+            amount: new Prisma.Decimal('50.00'),
+            personId: null,
+            person: null,
+            splits: [],
+          },
+        ],
+        paymentTransactions: [],
+      });
+
+      const result = await service.getInvoiceDetails('user-1', 'inv-split');
+
+      expect(result.personBreakdown).toHaveLength(3);
+      expect(result.personTotals).toEqual(result.personBreakdown);
+
+      const ana = result.personBreakdown.find((b: any) => b.personId === 'p-ana');
+      expect(ana?.totalAmount).toBe(240);
+      expect(ana?.count).toBe(2);
+
+      const joao = result.personBreakdown.find((b: any) => b.personId === 'p-joao');
+      expect(joao?.totalAmount).toBe(60);
+      expect(joao?.count).toBe(1);
+
+      const unassigned = result.personBreakdown.find((b: any) => b.personId === null);
+      expect(unassigned?.totalAmount).toBe(50);
+      expect(unassigned?.count).toBe(1);
+
+      const totalSum = result.personBreakdown.reduce(
+        (acc: number, item: any) => acc + item.totalAmount,
+        0,
+      );
+      expect(totalSum).toBe(350);
+      expect((result.transactions[0] as any).splits[0].amount).toBe(140);
+      expect((result.transactions[0] as any).splits[0].percentage).toBe(70);
     });
   });
 

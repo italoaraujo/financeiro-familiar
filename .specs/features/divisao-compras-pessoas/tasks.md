@@ -243,10 +243,10 @@ T8 → T9 → T10
 
 **Done when**:
 
-- [ ] `getInvoiceDetails` inclui `splits` nas transações e agrega cada `split.amount` em `personBreakdown`/`personTotals` mantendo fallback para `personId`/`unassigned`
-- [ ] `ReportsService.exportCsv` inclui coluna `"Pessoas / Rateio"` sanitizada via `sanitizeCsvField`
-- [ ] Gate check passes: `cd backend && npm test && npm run build`
-- [ ] Test count: toda a suíte Jest do backend aprovada + novos testes de fatura e CSV
+- [x] `getInvoiceDetails` inclui `splits` nas transações e agrega cada `split.amount` em `personBreakdown`/`personTotals` mantendo fallback para `personId`/`unassigned`
+- [x] `ReportsService.exportCsv` inclui coluna `"Pessoas / Rateio"` sanitizada via `sanitizeCsvField`
+- [x] Gate check passes: `cd backend && npm test && npm run build`
+- [x] Test count: toda a suíte Jest do backend aprovada + novos testes de fatura e CSV
 
 **Tests**: unit
 **Gate**: full
