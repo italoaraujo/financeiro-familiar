@@ -86,9 +86,9 @@ T8 → T9 → T10
 
 **Done when**:
 
-- [ ] Enum `SplitMode` (`EQUAL`, `FIXED`, `PERCENTAGE`) e `TransactionSplit` com `@@unique([transactionId, personId])` e `onDelete: Cascade` definidos
-- [ ] `Transaction.splitMode`, `Transaction.splits` e `Person.transactionSplits` adicionados
-- [ ] Gate check passes: `cd backend && npx prisma validate && npx prisma generate && npm run build`
+- [x] Enum `SplitMode` (`EQUAL`, `FIXED`, `PERCENTAGE`) e `TransactionSplit` com `@@unique([transactionId, personId])` e `onDelete: Cascade` definidos
+- [x] `Transaction.splitMode`, `Transaction.splits` e `Person.transactionSplits` adicionados
+- [x] Gate check passes: `cd backend && npx prisma validate && npx prisma generate && npm run build`
 
 **Tests**: none
 **Gate**: build

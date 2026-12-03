@@ -148,7 +148,7 @@ Usuários no contexto familiar atualmente só conseguem atribuir uma única pess
 
 | Requirement ID | Story | Phase | Status |
 | --- | --- | --- | --- |
-| SPLIT-01 | P1: Criar Despesa Dividida em Conta ou Cartão | Phase 1 | Pending |
+| SPLIT-01 | P1: Criar Despesa Dividida em Conta ou Cartão | Phase 1 | Implementing |
 | SPLIT-02 | P1: Criar Despesa Dividida em Conta ou Cartão | Phase 1 | Pending |
 | SPLIT-03 | P1: Criar Despesa Dividida em Conta ou Cartão | Phase 2 | Pending |
 | SPLIT-04 | P1: Criar Despesa Dividida em Conta ou Cartão | Phase 2 | Pending |
