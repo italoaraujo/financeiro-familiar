@@ -7,7 +7,7 @@ import { CreateAccountDto } from '../../src/modules/accounts/dto/create-account.
 import { CreateCreditCardDto } from '../../src/modules/credit-cards/dto/create-credit-card.dto';
 import { CreateCategoryDto } from '../../src/modules/categories/dto/create-category.dto';
 import { CreateFamilyDto } from '../../src/modules/families/dto/create-family.dto';
-import { TransactionType, AccountType } from '@prisma/client';
+import { TransactionType, AccountType, SplitMode } from '@prisma/client';
 
 describe('DTO MaxLength Validation (SEC-MED-06)', () => {
   it('should reject CreateTransactionDto when description exceeds 255 chars', async () => {
@@ -125,7 +125,6 @@ describe('UpdateTransactionDto Validation & Whitelist (EDITTX-01, EDITTX-02)', (
       { description: 'OK', creditCardId: '11111111-1111-1111-1111-111111111111' },
       { description: 'OK', transactionDate: '2026-11-17' },
       { description: 'OK', type: TransactionType.INCOME },
-      { description: 'OK', personId: '11111111-1111-1111-1111-111111111111' },
       { description: 'OK', isPrivate: true },
       { description: 'OK', status: 'PENDING' },
       { description: 'OK', totalInstallments: 5 },
@@ -136,5 +135,162 @@ describe('UpdateTransactionDto Validation & Whitelist (EDITTX-01, EDITTX-02)', (
         pipe.transform(payload, { type: 'body', metatype: UpdateTransactionDto }),
       ).rejects.toThrow(BadRequestException);
     }
+  });
+
+  it('should accept valid personId, splitMode, splits, and explicit nulls in UpdateTransactionDto (AD-033)', async () => {
+    const p1 = '11111111-1111-4111-8111-111111111111';
+    const p2 = '22222222-2222-4222-8222-222222222222';
+
+    const singlePerson = await pipe.transform(
+      { personId: p1, splitMode: null, splits: null },
+      { type: 'body', metatype: UpdateTransactionDto },
+    );
+    expect(singlePerson.personId).toBe(p1);
+    expect(singlePerson.splitMode).toBeNull();
+    expect(singlePerson.splits).toBeNull();
+
+    const splitUpdate = await pipe.transform(
+      {
+        personId: null,
+        splitMode: SplitMode.FIXED,
+        splits: [
+          { personId: p1, amount: 60.5 },
+          { personId: p2, amount: 39.5 },
+        ],
+      },
+      { type: 'body', metatype: UpdateTransactionDto },
+    );
+    expect(splitUpdate.personId).toBeNull();
+    expect(splitUpdate.splitMode).toBe(SplitMode.FIXED);
+    expect(splitUpdate.splits).toHaveLength(2);
+  });
+
+  it('should reject invalid personId, splitMode, or splits in UpdateTransactionDto', async () => {
+    await expect(
+      pipe.transform(
+        { personId: 'not-a-uuid' },
+        { type: 'body', metatype: UpdateTransactionDto },
+      ),
+    ).rejects.toThrow(BadRequestException);
+
+    await expect(
+      pipe.transform(
+        { splitMode: 'INVALID_MODE' },
+        { type: 'body', metatype: UpdateTransactionDto },
+      ),
+    ).rejects.toThrow(BadRequestException);
+
+    await expect(
+      pipe.transform(
+        { splits: [{ personId: '11111111-1111-4111-8111-111111111111' }] },
+        { type: 'body', metatype: UpdateTransactionDto },
+      ),
+    ).rejects.toThrow(BadRequestException);
+  });
+});
+
+describe('CreateTransactionDto Split Validation', () => {
+  const pipe = new ValidationPipe({
+    whitelist: true,
+    transform: true,
+    forbidNonWhitelisted: true,
+  });
+
+  const basePayload = {
+    type: TransactionType.EXPENSE,
+    amount: 100,
+    description: 'Jantar compartilhado',
+    transactionDate: '2026-10-03',
+    categoryId: '11111111-1111-4111-8111-111111111111',
+  };
+
+  it('should accept valid splitMode and splits on CreateTransactionDto', async () => {
+    const result = await pipe.transform(
+      {
+        ...basePayload,
+        splitMode: SplitMode.PERCENTAGE,
+        splits: [
+          { personId: '11111111-1111-4111-8111-111111111111', percentage: 60 },
+          { personId: '22222222-2222-4222-8222-222222222222', percentage: 40 },
+        ],
+      },
+      { type: 'body', metatype: CreateTransactionDto },
+    );
+
+    expect(result).toBeInstanceOf(CreateTransactionDto);
+    expect(result.splitMode).toBe(SplitMode.PERCENTAGE);
+    expect(result.splits).toHaveLength(2);
+  });
+
+  it('should reject invalid splitMode, <2 or >50 splits, or invalid nested item bounds', async () => {
+    await expect(
+      pipe.transform(
+        { ...basePayload, splitMode: 'INVALID' },
+        { type: 'body', metatype: CreateTransactionDto },
+      ),
+    ).rejects.toThrow(BadRequestException);
+
+    await expect(
+      pipe.transform(
+        {
+          ...basePayload,
+          splitMode: SplitMode.EQUAL,
+          splits: [{ personId: '11111111-1111-4111-8111-111111111111' }],
+        },
+        { type: 'body', metatype: CreateTransactionDto },
+      ),
+    ).rejects.toThrow(BadRequestException);
+
+    const fiftyOneSplits = Array.from({ length: 51 }, (_, i) => ({
+      personId: `00000000-0000-4000-8000-${String(i + 1).padStart(12, '0')}`,
+    }));
+    await expect(
+      pipe.transform(
+        { ...basePayload, splitMode: SplitMode.EQUAL, splits: fiftyOneSplits },
+        { type: 'body', metatype: CreateTransactionDto },
+      ),
+    ).rejects.toThrow(BadRequestException);
+
+    await expect(
+      pipe.transform(
+        {
+          ...basePayload,
+          splitMode: SplitMode.FIXED,
+          splits: [
+            { personId: 'not-uuid', amount: 50 },
+            { personId: '22222222-2222-4222-8222-222222222222', amount: 50 },
+          ],
+        },
+        { type: 'body', metatype: CreateTransactionDto },
+      ),
+    ).rejects.toThrow(BadRequestException);
+
+    await expect(
+      pipe.transform(
+        {
+          ...basePayload,
+          splitMode: SplitMode.FIXED,
+          splits: [
+            { personId: '11111111-1111-4111-8111-111111111111', amount: 0 },
+            { personId: '22222222-2222-4222-8222-222222222222', amount: 100 },
+          ],
+        },
+        { type: 'body', metatype: CreateTransactionDto },
+      ),
+    ).rejects.toThrow(BadRequestException);
+
+    await expect(
+      pipe.transform(
+        {
+          ...basePayload,
+          splitMode: SplitMode.PERCENTAGE,
+          splits: [
+            { personId: '11111111-1111-4111-8111-111111111111', percentage: 100 },
+            { personId: '22222222-2222-4222-8222-222222222222', percentage: 0.01 },
+          ],
+        },
+        { type: 'body', metatype: CreateTransactionDto },
+      ),
+    ).rejects.toThrow(BadRequestException);
   });
 });

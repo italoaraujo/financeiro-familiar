@@ -137,10 +137,10 @@ T8 → T9 → T10
 
 **Done when**:
 
-- [ ] `TransactionSplitItemDto`, `CreateTransactionDto` (`splitMode`, `splits`) e `UpdateTransactionDto` (`personId`, `splitMode`, `splits` anuláveis) validam formatos e limites
-- [ ] `dto-maxlength-validation.spec.ts` atualizado para `AD-033` mantendo todos os campos financeiros imutáveis bloqueados via `forbidNonWhitelisted`
-- [ ] Gate check passes: `cd backend && npx jest test/unit/dto-maxlength-validation.spec.ts`
-- [ ] Test count: todos os testes existentes (exceto ajuste `personId` da `AD-033`) + novos testes DTO aprovados
+- [x] `TransactionSplitItemDto`, `CreateTransactionDto` (`splitMode`, `splits`) e `UpdateTransactionDto` (`personId`, `splitMode`, `splits` anuláveis) validam formatos e limites
+- [x] `dto-maxlength-validation.spec.ts` atualizado para `AD-033` mantendo todos os campos financeiros imutáveis bloqueados via `forbidNonWhitelisted`
+- [x] Gate check passes: `cd backend && npx jest test/unit/dto-maxlength-validation.spec.ts`
+- [x] Test count: todos os testes existentes (exceto ajuste `personId` da `AD-033`) + novos testes DTO aprovados
 
 **Tests**: unit
 **Gate**: quick
