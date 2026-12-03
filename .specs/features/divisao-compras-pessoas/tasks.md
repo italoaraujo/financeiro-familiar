@@ -271,9 +271,9 @@ T8 → T9 → T10
 
 **Done when**:
 
-- [ ] Alterna entre pessoa única e divisão (quando `allowSplit` e `>= 2` pessoas)
-- [ ] Calcula prévia exata em centavos para `EQUAL` e `PERCENTAGE` e valida somas e cota mínima `>= R$ 0,01`
-- [ ] Gate check passes: `cd frontend && npm run lint && npm run build`
+- [x] Alterna entre pessoa única e divisão (quando `allowSplit` e `>= 2` pessoas)
+- [x] Calcula prévia exata em centavos para `EQUAL` e `PERCENTAGE` e valida somas e cota mínima `>= R$ 0,01`
+- [x] Gate check passes: `cd frontend && npm run lint && npm run build`
 
 **Tests**: none
 **Gate**: build
