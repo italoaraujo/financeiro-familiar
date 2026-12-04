@@ -298,12 +298,12 @@ T11 → T12 → T13 → T14
 
 **Done when**:
 
-- [ ] `inviteMember` e `addMember` criam `FamilyInvitation` `PENDING` com mensagem neutra anti-enumeração (`AD-018`) e bloqueio de papel `OWNER`
-- [ ] `acceptInvitation` cria `FamilyMember` e sincroniza `Person` em transação; `declineInvitation` e `cancelInvitation` atualizam status corretamente
-- [ ] `leaveFamily` remove membro não-`OWNER` desvinculando `Person.userId`; `transferOwnership` promove destino e rebaixa antigo dono; `deleteFamily` remove grupo solo
-- [ ] `backend/test/unit/families.service.spec.ts` atualizado e expandido
-- [ ] Gate check passes: `cd backend && npm test`
-- [ ] Test count: 500+ tests pass
+- [x] `inviteMember` e `addMember` criam `FamilyInvitation` `PENDING` com mensagem neutra anti-enumeração (`AD-018`) e bloqueio de papel `OWNER`
+- [x] `acceptInvitation` cria `FamilyMember` e sincroniza `Person` em transação; `declineInvitation` e `cancelInvitation` atualizam status corretamente
+- [x] `leaveFamily` remove membro não-`OWNER` desvinculando `Person.userId`; `transferOwnership` promove destino e rebaixa antigo dono; `deleteFamily` remove grupo solo
+- [x] `backend/test/unit/families.service.spec.ts` atualizado e expandido
+- [x] Gate check passes: `cd backend && npm test`
+- [x] Test count: 498+ tests pass
 
 **Tests**: unit
 **Gate**: quick

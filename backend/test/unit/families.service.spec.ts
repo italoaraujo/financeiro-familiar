@@ -2,8 +2,8 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { FamiliesService } from '../../src/modules/families/families.service';
 import { PrismaService } from '../../src/prisma/prisma.service';
 import { UsersService } from '../../src/modules/users/users.service';
-import { ForbiddenException, NotFoundException, BadRequestException } from '@nestjs/common';
-import { FamilyMemberRole } from '@prisma/client';
+import { ForbiddenException, NotFoundException, BadRequestException, ConflictException } from '@nestjs/common';
+import { FamilyInvitationStatus, FamilyMemberRole } from '@prisma/client';
 
 describe('FamiliesService', () => {
   let service: FamiliesService;
@@ -15,12 +15,25 @@ describe('FamiliesService', () => {
       $transaction: jest.fn((cb) => cb(prisma)),
       family: {
         create: jest.fn(),
+        findUnique: jest.fn(),
+        update: jest.fn(),
+        delete: jest.fn(),
       },
       familyMember: {
         create: jest.fn(),
         findMany: jest.fn(),
         findUnique: jest.fn(),
+        update: jest.fn(),
         delete: jest.fn(),
+        deleteMany: jest.fn(),
+      },
+      familyInvitation: {
+        create: jest.fn(),
+        findFirst: jest.fn(),
+        findUnique: jest.fn(),
+        findMany: jest.fn(),
+        update: jest.fn(),
+        deleteMany: jest.fn(),
       },
       user: {
         findUnique: jest.fn(),
@@ -31,11 +44,21 @@ describe('FamiliesService', () => {
         findFirst: jest.fn(),
         findUnique: jest.fn(),
         update: jest.fn(),
+        updateMany: jest.fn(),
         delete: jest.fn(),
+        deleteMany: jest.fn(),
       },
       transaction: {
         updateMany: jest.fn(),
+        deleteMany: jest.fn(),
       },
+      recurrence: { deleteMany: jest.fn() },
+      goal: { deleteMany: jest.fn() },
+      budget: { deleteMany: jest.fn() },
+      creditCard: { deleteMany: jest.fn() },
+      account: { deleteMany: jest.fn() },
+      tag: { deleteMany: jest.fn() },
+      category: { deleteMany: jest.fn() },
     };
 
     usersService = {
@@ -80,7 +103,7 @@ describe('FamiliesService', () => {
     });
   });
 
-  describe('addMember', () => {
+  describe('inviteMember & addMember', () => {
     it('should throw ForbiddenException if requester is not OWNER or ADMIN', async () => {
       prisma.familyMember.findUnique.mockResolvedValueOnce({
         role: FamilyMemberRole.VIEWER,
@@ -94,51 +117,251 @@ describe('FamiliesService', () => {
       ).rejects.toThrow(ForbiddenException);
     });
 
-    it('should throw BadRequestException with uniform message if target user is not registered', async () => {
+    it('should throw BadRequestException with uniform message if target user is not registered or anonymized', async () => {
       prisma.familyMember.findUnique.mockResolvedValueOnce({
         role: FamilyMemberRole.OWNER,
       });
       usersService.findByEmail.mockResolvedValue(null);
 
       await expect(
-        service.addMember('owner-id', 'family-1', {
+        service.inviteMember('owner-id', 'family-1', {
           email: 'notregistered@email.com',
           role: FamilyMemberRole.MEMBER,
         }),
       ).rejects.toThrow(
-        new BadRequestException('Não foi possível adicionar o membro com o e-mail informado. Verifique os dados fornecidos.'),
+        new BadRequestException('Não foi possível enviar o convite para o e-mail informado. Verifique os dados fornecidos.'),
+      );
+
+      prisma.familyMember.findUnique.mockResolvedValueOnce({ role: FamilyMemberRole.OWNER });
+      usersService.findByEmail.mockResolvedValue({
+        id: 'anon-id',
+        email: 'deleted_anon@anonymized.local',
+        anonymizedAt: new Date(),
+      });
+      await expect(
+        service.inviteMember('owner-id', 'family-1', {
+          email: 'deleted_anon@anonymized.local',
+          role: FamilyMemberRole.MEMBER,
+        }),
+      ).rejects.toThrow(
+        new BadRequestException('Não foi possível enviar o convite para o e-mail informado. Verifique os dados fornecidos.'),
       );
     });
 
-    it('should throw BadRequestException with uniform message if target user is already a member', async () => {
+    it('should throw BadRequestException with uniform message if target user is already a member or has pending invite', async () => {
       prisma.familyMember.findUnique
         .mockResolvedValueOnce({ role: FamilyMemberRole.OWNER })
         .mockResolvedValueOnce({ id: 'existing-member-id' });
-      usersService.findByEmail.mockResolvedValue({ id: 'target-user-id', email: 'already@email.com' });
+      usersService.findByEmail.mockResolvedValue({ id: 'target-user-id', email: 'already@email.com', anonymizedAt: null });
 
       await expect(
-        service.addMember('owner-id', 'family-1', {
+        service.inviteMember('owner-id', 'family-1', {
           email: 'already@email.com',
           role: FamilyMemberRole.MEMBER,
         }),
       ).rejects.toThrow(
-        new BadRequestException('Não foi possível adicionar o membro com o e-mail informado. Verifique os dados fornecidos.'),
+        new BadRequestException('Não foi possível enviar o convite para o e-mail informado. Verifique os dados fornecidos.'),
+      );
+
+      prisma.familyMember.findUnique
+        .mockResolvedValueOnce({ role: FamilyMemberRole.OWNER })
+        .mockResolvedValueOnce(null);
+      prisma.familyInvitation.findFirst.mockResolvedValueOnce({ id: 'inv-pending', status: FamilyInvitationStatus.PENDING });
+      await expect(
+        service.inviteMember('owner-id', 'family-1', {
+          email: 'already@email.com',
+          role: FamilyMemberRole.MEMBER,
+        }),
+      ).rejects.toThrow(
+        new BadRequestException('Não foi possível enviar o convite para o e-mail informado. Verifique os dados fornecidos.'),
       );
     });
 
-    it('should throw BadRequestException if attempting to add member with OWNER role', async () => {
+    it('should throw BadRequestException if attempting to invite member with OWNER role', async () => {
       prisma.familyMember.findUnique.mockResolvedValueOnce({
         role: FamilyMemberRole.OWNER,
       });
 
       await expect(
-        service.addMember('owner-id', 'family-1', {
+        service.inviteMember('owner-id', 'family-1', {
           email: 'new@email.com',
           role: FamilyMemberRole.OWNER,
         }),
       ).rejects.toThrow(
         new BadRequestException('Não é permitido adicionar novos membros com o papel de OWNER. O papel OWNER é exclusivo do proprietário da família.'),
       );
+    });
+
+    it('should create a PENDING invitation without inserting FamilyMember directly', async () => {
+      prisma.familyMember.findUnique
+        .mockResolvedValueOnce({ role: FamilyMemberRole.OWNER })
+        .mockResolvedValueOnce(null);
+      usersService.findByEmail.mockResolvedValue({
+        id: 'target-user-id',
+        name: 'Convidado',
+        email: 'convidado@email.com',
+        anonymizedAt: null,
+      });
+      prisma.familyInvitation.findFirst.mockResolvedValueOnce(null);
+      prisma.familyInvitation.create.mockResolvedValueOnce({
+        id: 'inv-1',
+        familyId: 'family-1',
+        role: FamilyMemberRole.MEMBER,
+        status: FamilyInvitationStatus.PENDING,
+        createdAt: new Date(),
+        invitedUser: { id: 'target-user-id', name: 'Convidado', email: 'convidado@email.com' },
+      });
+
+      const result = await service.addMember('owner-id', 'family-1', {
+        email: 'convidado@email.com',
+        role: FamilyMemberRole.MEMBER,
+      });
+
+      expect(result.status).toBe(FamilyInvitationStatus.PENDING);
+      expect(prisma.familyMember.create).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('invitation acceptance, decline and cancellation', () => {
+    it('should accept PENDING invitation and create FamilyMember and Person atomically', async () => {
+      prisma.familyInvitation.findUnique.mockResolvedValueOnce({
+        id: 'inv-1',
+        familyId: 'family-1',
+        invitedUserId: 'user-2',
+        role: FamilyMemberRole.MEMBER,
+        status: FamilyInvitationStatus.PENDING,
+        invitedUser: { id: 'user-2', name: 'Ana', avatarUrl: null },
+      });
+      prisma.familyMember.findUnique.mockResolvedValueOnce(null);
+      prisma.person.findFirst.mockResolvedValueOnce(null);
+
+      const result = await service.acceptInvitation('user-2', 'inv-1');
+
+      expect(result.message).toContain('aceito');
+      expect(prisma.familyInvitation.update).toHaveBeenCalledWith({
+        where: { id: 'inv-1' },
+        data: { status: FamilyInvitationStatus.ACCEPTED, respondedAt: expect.any(Date) },
+      });
+      expect(prisma.familyMember.create).toHaveBeenCalledWith({
+        data: { familyId: 'family-1', userId: 'user-2', role: FamilyMemberRole.MEMBER },
+      });
+      expect(prisma.person.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ familyId: 'family-1', userId: 'user-2', name: 'Ana' }),
+        }),
+      );
+    });
+
+    it('should decline PENDING invitation and reject cancelled/non-pending invitations', async () => {
+      prisma.familyInvitation.findUnique.mockResolvedValueOnce({
+        id: 'inv-1',
+        invitedUserId: 'user-2',
+        status: FamilyInvitationStatus.PENDING,
+      });
+
+      const declined = await service.declineInvitation('user-2', 'inv-1');
+      expect(declined.message).toContain('recusado');
+      expect(prisma.familyInvitation.update).toHaveBeenCalledWith({
+        where: { id: 'inv-1' },
+        data: { status: FamilyInvitationStatus.DECLINED, respondedAt: expect.any(Date) },
+      });
+
+      prisma.familyInvitation.findUnique.mockResolvedValueOnce({
+        id: 'inv-2',
+        invitedUserId: 'user-2',
+        status: FamilyInvitationStatus.CANCELLED,
+      });
+      await expect(service.acceptInvitation('user-2', 'inv-2')).rejects.toThrow(BadRequestException);
+    });
+
+    it('should allow OWNER/ADMIN to cancel a PENDING invitation', async () => {
+      prisma.familyMember.findUnique.mockResolvedValueOnce({ role: FamilyMemberRole.ADMIN });
+      prisma.familyInvitation.findUnique.mockResolvedValueOnce({
+        id: 'inv-1',
+        familyId: 'family-1',
+        status: FamilyInvitationStatus.PENDING,
+      });
+
+      const res = await service.cancelInvitation('admin-id', 'family-1', 'inv-1');
+      expect(res.message).toContain('cancelado');
+      expect(prisma.familyInvitation.update).toHaveBeenCalledWith({
+        where: { id: 'inv-1' },
+        data: { status: FamilyInvitationStatus.CANCELLED, respondedAt: expect.any(Date) },
+      });
+    });
+  });
+
+  describe('leaveFamily, transferOwnership and deleteFamily', () => {
+    it('should allow non-OWNER member to leave family and unlink Person.userId', async () => {
+      prisma.familyMember.findUnique.mockResolvedValueOnce({
+        familyId: 'family-1',
+        userId: 'member-id',
+        role: FamilyMemberRole.MEMBER,
+      });
+
+      const res = await service.leaveFamily('member-id', 'family-1');
+
+      expect(res.message).toContain('saiu');
+      expect(prisma.familyMember.delete).toHaveBeenCalledWith({
+        where: { familyId_userId: { familyId: 'family-1', userId: 'member-id' } },
+      });
+      expect(prisma.person.updateMany).toHaveBeenCalledWith({
+        where: { familyId: 'family-1', userId: 'member-id' },
+        data: { userId: null },
+      });
+    });
+
+    it('should reject leaveFamily when requester is OWNER', async () => {
+      prisma.familyMember.findUnique.mockResolvedValueOnce({
+        familyId: 'family-1',
+        userId: 'owner-id',
+        role: FamilyMemberRole.OWNER,
+      });
+
+      await expect(service.leaveFamily('owner-id', 'family-1')).rejects.toThrow(BadRequestException);
+    });
+
+    it('should allow OWNER to transfer ownership to another active member', async () => {
+      prisma.familyMember.findUnique
+        .mockResolvedValueOnce({ familyId: 'family-1', userId: 'owner-id', role: FamilyMemberRole.OWNER })
+        .mockResolvedValueOnce({ familyId: 'family-1', userId: 'member-2', role: FamilyMemberRole.MEMBER });
+
+      const res = await service.transferOwnership('owner-id', 'family-1', 'member-2');
+
+      expect(res.message).toContain('Titularidade');
+      expect(prisma.family.update).toHaveBeenCalledWith({
+        where: { id: 'family-1' },
+        data: { ownerId: 'member-2' },
+      });
+      expect(prisma.familyMember.update).toHaveBeenCalledWith({
+        where: { familyId_userId: { familyId: 'family-1', userId: 'member-2' } },
+        data: { role: FamilyMemberRole.OWNER },
+      });
+      expect(prisma.familyMember.update).toHaveBeenCalledWith({
+        where: { familyId_userId: { familyId: 'family-1', userId: 'owner-id' } },
+        data: { role: FamilyMemberRole.ADMIN },
+      });
+    });
+
+    it('should block deleteFamily with ConflictException when other members exist and allow solo OWNER delete', async () => {
+      prisma.familyMember.findUnique.mockResolvedValueOnce({ role: FamilyMemberRole.OWNER });
+      prisma.family.findUnique.mockResolvedValueOnce({
+        id: 'family-1',
+        members: [{ userId: 'owner-id' }, { userId: 'member-2' }],
+      });
+
+      await expect(service.deleteFamily('owner-id', 'family-1')).rejects.toThrow(ConflictException);
+
+      prisma.familyMember.findUnique.mockResolvedValueOnce({ role: FamilyMemberRole.OWNER });
+      prisma.family.findUnique.mockResolvedValueOnce({
+        id: 'family-1',
+        members: [{ userId: 'owner-id' }],
+      });
+
+      const deleted = await service.deleteFamily('owner-id', 'family-1');
+      expect(deleted.message).toContain('excluído');
+      expect(prisma.transaction.deleteMany).toHaveBeenCalledWith({ where: { familyId: 'family-1' } });
+      expect(prisma.family.delete).toHaveBeenCalledWith({ where: { id: 'family-1' } });
     });
   });
 

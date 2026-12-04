@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   Injectable,
   NotFoundException,
@@ -9,7 +10,7 @@ import { UsersService } from '../users/users.service';
 import { CreateFamilyDto } from './dto/create-family.dto';
 import { AddMemberDto } from './dto/add-member.dto';
 import { CreatePersonDto } from './dto/create-person.dto';
-import { FamilyMemberRole } from '@prisma/client';
+import { FamilyInvitationStatus, FamilyMemberRole } from '@prisma/client';
 
 @Injectable()
 export class FamiliesService {
@@ -105,7 +106,7 @@ export class FamiliesService {
     };
   }
 
-  async addMember(userId: string, familyId: string, dto: AddMemberDto) {
+  async inviteMember(userId: string, familyId: string, dto: AddMemberDto) {
     const requester = await this.prisma.familyMember.findUnique({
       where: {
         familyId_userId: { familyId, userId },
@@ -113,16 +114,19 @@ export class FamiliesService {
     });
 
     if (!requester || (requester.role !== FamilyMemberRole.OWNER && requester.role !== FamilyMemberRole.ADMIN)) {
-      throw new ForbiddenException('Apenas administradores podem adicionar novos membros');
+      throw new ForbiddenException('Apenas administradores podem convidar novos membros');
     }
 
     if (dto.role === FamilyMemberRole.OWNER) {
       throw new BadRequestException('Não é permitido adicionar novos membros com o papel de OWNER. O papel OWNER é exclusivo do proprietário da família.');
     }
 
+    const uniformError =
+      'Não foi possível enviar o convite para o e-mail informado. Verifique os dados fornecidos.';
+
     const targetUser = await this.usersService.findByEmail(dto.email);
-    if (!targetUser) {
-      throw new BadRequestException('Não foi possível adicionar o membro com o e-mail informado. Verifique os dados fornecidos.');
+    if (!targetUser || targetUser.anonymizedAt) {
+      throw new BadRequestException(uniformError);
     }
 
     const existingMember = await this.prisma.familyMember.findUnique({
@@ -132,38 +136,326 @@ export class FamiliesService {
     });
 
     if (existingMember) {
-      throw new BadRequestException('Não foi possível adicionar o membro com o e-mail informado. Verifique os dados fornecidos.');
+      throw new BadRequestException(uniformError);
     }
 
-    const member = await this.prisma.familyMember.create({
+    const existingPending = await this.prisma.familyInvitation.findFirst({
+      where: {
+        familyId,
+        invitedUserId: targetUser.id,
+        status: FamilyInvitationStatus.PENDING,
+      },
+    });
+
+    if (existingPending) {
+      throw new BadRequestException(uniformError);
+    }
+
+    return this.prisma.familyInvitation.create({
       data: {
         familyId,
-        userId: targetUser.id,
+        invitedById: userId,
+        invitedUserId: targetUser.id,
         role: dto.role,
+        status: FamilyInvitationStatus.PENDING,
       },
       include: {
-        user: {
-          select: { id: true, name: true, email: true, avatarUrl: true },
+        invitedUser: {
+          select: { id: true, name: true, email: true },
+        },
+      },
+    });
+  }
+
+  async addMember(userId: string, familyId: string, dto: AddMemberDto) {
+    return this.inviteMember(userId, familyId, dto);
+  }
+
+  async listFamilyInvitations(userId: string, familyId: string) {
+    await this.verifyFamilyAdmin(userId, familyId);
+
+    return this.prisma.familyInvitation.findMany({
+      where: {
+        familyId,
+        status: FamilyInvitationStatus.PENDING,
+      },
+      include: {
+        invitedUser: {
+          select: { id: true, name: true, email: true },
+        },
+        invitedBy: {
+          select: { id: true, name: true },
+        },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+  }
+
+  async cancelInvitation(userId: string, familyId: string, invitationId: string) {
+    await this.verifyFamilyAdmin(userId, familyId);
+
+    const invitation = await this.prisma.familyInvitation.findUnique({
+      where: { id: invitationId },
+    });
+
+    if (!invitation || invitation.familyId !== familyId) {
+      throw new NotFoundException('Convite não encontrado');
+    }
+
+    if (invitation.status !== FamilyInvitationStatus.PENDING) {
+      throw new BadRequestException('Apenas convites pendentes podem ser cancelados');
+    }
+
+    await this.prisma.familyInvitation.update({
+      where: { id: invitationId },
+      data: {
+        status: FamilyInvitationStatus.CANCELLED,
+        respondedAt: new Date(),
+      },
+    });
+
+    return { message: 'Convite cancelado com sucesso' };
+  }
+
+  async listPendingInvitations(userId: string) {
+    return this.prisma.familyInvitation.findMany({
+      where: {
+        invitedUserId: userId,
+        status: FamilyInvitationStatus.PENDING,
+      },
+      include: {
+        family: {
+          select: { id: true, name: true, description: true },
+        },
+        invitedBy: {
+          select: { id: true, name: true },
+        },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+  }
+
+  async acceptInvitation(userId: string, invitationId: string) {
+    const invitation = await this.prisma.familyInvitation.findUnique({
+      where: { id: invitationId },
+      include: {
+        invitedUser: {
+          select: { id: true, name: true, avatarUrl: true },
         },
       },
     });
 
-    // Garante perfil de pessoa correspondente
-    const existingPerson = await this.prisma.person.findFirst({
-      where: { familyId, userId: targetUser.id },
-    });
-    if (!existingPerson) {
-      await this.prisma.person.create({
-        data: {
-          familyId,
-          userId: targetUser.id,
-          name: targetUser.name,
-          color: '#3b82f6',
-        },
-      });
+    if (!invitation || invitation.invitedUserId !== userId) {
+      throw new NotFoundException('Convite não encontrado');
     }
 
-    return member;
+    if (invitation.status !== FamilyInvitationStatus.PENDING) {
+      throw new BadRequestException('Este convite não está mais pendente');
+    }
+
+    await this.prisma.$transaction(async (tx) => {
+      await tx.familyInvitation.update({
+        where: { id: invitationId },
+        data: {
+          status: FamilyInvitationStatus.ACCEPTED,
+          respondedAt: new Date(),
+        },
+      });
+
+      const existingMember = await tx.familyMember.findUnique({
+        where: {
+          familyId_userId: { familyId: invitation.familyId, userId },
+        },
+      });
+
+      if (!existingMember) {
+        await tx.familyMember.create({
+          data: {
+            familyId: invitation.familyId,
+            userId,
+            role: invitation.role,
+          },
+        });
+      }
+
+      const existingPerson = await tx.person.findFirst({
+        where: { familyId: invitation.familyId, userId },
+      });
+
+      if (!existingPerson) {
+        await tx.person.create({
+          data: {
+            familyId: invitation.familyId,
+            userId,
+            name: invitation.invitedUser?.name || 'Membro',
+            color: '#3b82f6',
+            avatarUrl: invitation.invitedUser?.avatarUrl || null,
+          },
+        });
+      } else if (existingPerson.deletedAt) {
+        await tx.person.update({
+          where: { id: existingPerson.id },
+          data: { deletedAt: null },
+        });
+      }
+    });
+
+    return { message: 'Convite aceito com sucesso' };
+  }
+
+  async declineInvitation(userId: string, invitationId: string) {
+    const invitation = await this.prisma.familyInvitation.findUnique({
+      where: { id: invitationId },
+    });
+
+    if (!invitation || invitation.invitedUserId !== userId) {
+      throw new NotFoundException('Convite não encontrado');
+    }
+
+    if (invitation.status !== FamilyInvitationStatus.PENDING) {
+      throw new BadRequestException('Este convite não está mais pendente');
+    }
+
+    await this.prisma.familyInvitation.update({
+      where: { id: invitationId },
+      data: {
+        status: FamilyInvitationStatus.DECLINED,
+        respondedAt: new Date(),
+      },
+    });
+
+    return { message: 'Convite recusado com sucesso' };
+  }
+
+  async leaveFamily(userId: string, familyId: string) {
+    const member = await this.prisma.familyMember.findUnique({
+      where: {
+        familyId_userId: { familyId, userId },
+      },
+    });
+
+    if (!member) {
+      throw new NotFoundException('Você não faz parte deste grupo familiar');
+    }
+
+    if (member.role === FamilyMemberRole.OWNER) {
+      throw new BadRequestException(
+        'O proprietário não pode sair da família sem transferir a titularidade ou excluir o grupo.',
+      );
+    }
+
+    await this.prisma.$transaction(async (tx) => {
+      await tx.familyMember.delete({
+        where: {
+          familyId_userId: { familyId, userId },
+        },
+      });
+
+      await tx.person.updateMany({
+        where: { familyId, userId },
+        data: { userId: null },
+      });
+    });
+
+    return { message: 'Você saiu do grupo familiar com sucesso' };
+  }
+
+  async transferOwnership(userId: string, familyId: string, newOwnerUserId: string) {
+    const requester = await this.prisma.familyMember.findUnique({
+      where: {
+        familyId_userId: { familyId, userId },
+      },
+    });
+
+    if (!requester || requester.role !== FamilyMemberRole.OWNER) {
+      throw new ForbiddenException('Apenas o proprietário atual pode transferir a titularidade da família');
+    }
+
+    if (newOwnerUserId === userId) {
+      throw new BadRequestException('Você já é o proprietário deste grupo familiar');
+    }
+
+    const targetMember = await this.prisma.familyMember.findUnique({
+      where: {
+        familyId_userId: { familyId, userId: newOwnerUserId },
+      },
+    });
+
+    if (!targetMember) {
+      throw new NotFoundException('O usuário selecionado não é membro deste grupo familiar');
+    }
+
+    await this.prisma.$transaction(async (tx) => {
+      await tx.family.update({
+        where: { id: familyId },
+        data: { ownerId: newOwnerUserId },
+      });
+
+      await tx.familyMember.update({
+        where: {
+          familyId_userId: { familyId, userId: newOwnerUserId },
+        },
+        data: { role: FamilyMemberRole.OWNER },
+      });
+
+      await tx.familyMember.update({
+        where: {
+          familyId_userId: { familyId, userId },
+        },
+        data: { role: FamilyMemberRole.ADMIN },
+      });
+    });
+
+    return { message: 'Titularidade do grupo familiar transferida com sucesso' };
+  }
+
+  async deleteFamily(userId: string, familyId: string) {
+    const requester = await this.prisma.familyMember.findUnique({
+      where: {
+        familyId_userId: { familyId, userId },
+      },
+    });
+
+    if (!requester || requester.role !== FamilyMemberRole.OWNER) {
+      throw new ForbiddenException('Apenas o proprietário pode excluir o grupo familiar');
+    }
+
+    const family = await this.prisma.family.findUnique({
+      where: { id: familyId },
+      include: {
+        members: {
+          select: { userId: true },
+        },
+      },
+    });
+
+    if (!family) {
+      throw new NotFoundException('Grupo familiar não encontrado');
+    }
+
+    if (family.members.some((m) => m.userId !== userId)) {
+      throw new ConflictException(
+        'Não é possível excluir um grupo familiar que possui outros membros ativos. Remova os membros ou transfira a titularidade primeiro.',
+      );
+    }
+
+    await this.prisma.$transaction(async (tx) => {
+      await tx.transaction.deleteMany({ where: { familyId } });
+      await tx.recurrence.deleteMany({ where: { familyId } });
+      await tx.goal.deleteMany({ where: { familyId } });
+      await tx.budget.deleteMany({ where: { familyId } });
+      await tx.creditCard.deleteMany({ where: { familyId } });
+      await tx.account.deleteMany({ where: { familyId } });
+      await tx.tag.deleteMany({ where: { familyId } });
+      await tx.category.deleteMany({ where: { familyId, parentId: { not: null } } });
+      await tx.category.deleteMany({ where: { familyId, parentId: null } });
+      await tx.person.deleteMany({ where: { familyId } });
+      await tx.familyInvitation.deleteMany({ where: { familyId } });
+      await tx.familyMember.deleteMany({ where: { familyId } });
+      await tx.family.delete({ where: { id: familyId } });
+    });
+
+    return { message: 'Grupo familiar excluído com sucesso' };
   }
 
   async removeMember(userId: string, familyId: string, targetUserId: string) {
