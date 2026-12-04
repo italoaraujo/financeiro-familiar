@@ -164,10 +164,14 @@ export default function LoginPage() {
           </div>
 
           {/* Version Footer */}
-          <div className="mt-4 pt-4 border-t border-slate-800/60 flex items-center justify-center gap-1.5 text-xs text-slate-500">
+          <div className="mt-4 pt-4 border-t border-slate-800/60 flex items-center justify-center gap-2 text-xs text-slate-500 flex-wrap">
             <span>Finanças Familiar</span>
             <span>•</span>
             <span className="font-mono text-slate-400">v{APP_VERSION}</span>
+            <span>•</span>
+            <Link href="/privacy" className="text-emerald-400/90 hover:text-emerald-300 hover:underline">
+              Privacidade (LGPD)
+            </Link>
           </div>
         </div>
       </div>

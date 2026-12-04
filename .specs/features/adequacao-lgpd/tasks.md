@@ -351,10 +351,10 @@ T11 → T12 → T13 → T14
 
 **Done when**:
 
-- [ ] `/privacy` renderiza sem autenticação exibindo controlador/DPO e prazos de retenção obtidos de `/auth/privacy-info`
-- [ ] `/register` bloqueia submissão sem checkbox marcado e envia `acceptedPrivacyPolicy: true`
-- [ ] `/login` exibe link para `/privacy` no rodapé e `api.ts` não redireciona `/privacy` em `401`
-- [ ] Gate check passes: `cd frontend && npm run lint && npm run build`
+- [x] `/privacy` renderiza sem autenticação exibindo controlador/DPO e prazos de retenção obtidos de `/auth/privacy-info`
+- [x] `/register` bloqueia submissão sem checkbox marcado e envia `acceptedPrivacyPolicy: true`
+- [x] `/login` exibe link para `/privacy` no rodapé e `api.ts` não redireciona `/privacy` em `401`
+- [x] Gate check passes: `cd frontend && npm run lint && npm run build`
 
 **Tests**: none
 **Gate**: build
