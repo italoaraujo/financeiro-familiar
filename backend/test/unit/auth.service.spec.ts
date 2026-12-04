@@ -46,6 +46,7 @@ describe('AuthService', () => {
 
   describe('register', () => {
     it('should successfully register a new user and return access token', async () => {
+      const privacyAcceptedAt = new Date('2026-12-04T12:00:00.000Z');
       usersService.findByEmail.mockResolvedValue(null);
       usersService.create.mockResolvedValue({
         id: 'user-uuid-1',
@@ -53,7 +54,7 @@ describe('AuthService', () => {
         email: 'maria@email.com',
         passwordHash: 'hashedpassword',
         avatarUrl: null,
-        privacyAcceptedAt: null,
+        privacyAcceptedAt,
         anonymizedAt: null,
         createdAt: new Date(),
         updatedAt: new Date(),
@@ -63,15 +64,18 @@ describe('AuthService', () => {
         name: 'Maria Silva',
         email: 'maria@email.com',
         password: 'password123',
+        acceptedPrivacyPolicy: true,
       });
 
       expect(result.user.name).toBe('Maria Silva');
       expect(result.user.email).toBe('maria@email.com');
+      expect(result.user.privacyAcceptedAt).toEqual(privacyAcceptedAt);
       expect(result.accessToken).toBe('mocked-jwt-token');
       expect(usersService.create).toHaveBeenCalledWith(
         expect.objectContaining({
           name: 'Maria Silva',
           email: 'maria@email.com',
+          privacyAcceptedAt: expect.any(Date),
         }),
       );
     });
@@ -88,6 +92,7 @@ describe('AuthService', () => {
           name: 'Maria Silva',
           email: 'maria@email.com',
           password: 'password123',
+          acceptedPrivacyPolicy: true,
         }),
       ).rejects.toThrow(ConflictException);
     });
@@ -100,6 +105,7 @@ describe('AuthService', () => {
           name: 'Maria Silva',
           email: 'maria@email.com',
           password: 'password123',
+          acceptedPrivacyPolicy: true,
         }),
       ).rejects.toThrow(
         new ForbiddenException('O cadastro de novos usuários está desativado pelo administrador'),
@@ -115,6 +121,7 @@ describe('AuthService', () => {
           name: 'Maria Silva',
           email: 'maria@email.com',
           password: 'password123',
+          acceptedPrivacyPolicy: true,
         }),
       ).rejects.toThrow(ForbiddenException);
 
@@ -124,6 +131,7 @@ describe('AuthService', () => {
           name: 'Maria Silva',
           email: 'maria@email.com',
           password: 'password123',
+          acceptedPrivacyPolicy: true,
         }),
       ).rejects.toThrow(ForbiddenException);
     });
@@ -197,6 +205,64 @@ describe('AuthService', () => {
           password: 'wrongpassword',
         }),
       ).rejects.toThrow(UnauthorizedException);
+    });
+
+    it('should throw UnauthorizedException when user account is anonymized', async () => {
+      const hashedPassword = await bcrypt.hash('password123', 10);
+      usersService.findByEmail.mockResolvedValue({
+        id: 'user-uuid-1',
+        name: 'Usuário excluído',
+        email: 'deleted_user-uuid-1@anonymized.local',
+        passwordHash: hashedPassword,
+        anonymizedAt: new Date(),
+      } as any);
+
+      await expect(
+        authService.login({
+          email: 'deleted_user-uuid-1@anonymized.local',
+          password: 'password123',
+        }),
+      ).rejects.toThrow(UnauthorizedException);
+    });
+  });
+
+  describe('getPrivacyInfo', () => {
+    it('should return privacy controller metadata and retention defaults', () => {
+      delete process.env.LGPD_CONTROLLER_NAME;
+      delete process.env.LGPD_DPO_NAME;
+      delete process.env.LGPD_DPO_EMAIL;
+      delete process.env.LGPD_AUDIT_RETENTION_DAYS;
+      delete process.env.LGPD_SOFT_DELETE_RETENTION_DAYS;
+
+      expect(authService.getPrivacyInfo()).toEqual({
+        controllerName: 'Administrador da Instância',
+        dpoName: 'Responsável pela Instância',
+        dpoEmail: null,
+        auditRetentionDays: 180,
+        softDeleteRetentionDays: 90,
+      });
+    });
+
+    it('should read custom controller/DPO metadata and retention days from env', () => {
+      process.env.LGPD_CONTROLLER_NAME = 'Família Silva';
+      process.env.LGPD_DPO_NAME = 'João Silva';
+      process.env.LGPD_DPO_EMAIL = 'privacidade@exemplo.com';
+      process.env.LGPD_AUDIT_RETENTION_DAYS = '365';
+      process.env.LGPD_SOFT_DELETE_RETENTION_DAYS = '60';
+
+      expect(authService.getPrivacyInfo()).toEqual({
+        controllerName: 'Família Silva',
+        dpoName: 'João Silva',
+        dpoEmail: 'privacidade@exemplo.com',
+        auditRetentionDays: 365,
+        softDeleteRetentionDays: 60,
+      });
+
+      delete process.env.LGPD_CONTROLLER_NAME;
+      delete process.env.LGPD_DPO_NAME;
+      delete process.env.LGPD_DPO_EMAIL;
+      delete process.env.LGPD_AUDIT_RETENTION_DAYS;
+      delete process.env.LGPD_SOFT_DELETE_RETENTION_DAYS;
     });
   });
 });

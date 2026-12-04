@@ -158,14 +158,14 @@ Every ambiguity is resolved or recorded here - nothing is left silently unclear.
 | LGPD-01 | P1: Privacidade nos Logs, Retenção e Correção de Brecha | Phase 1 | Verified |
 | LGPD-02 | P1: Privacidade nos Logs, Retenção e Correção de Brecha | Phase 1 | Verified |
 | LGPD-03 | P1: Privacidade nos Logs, Retenção e Correção de Brecha | Phase 1 | Verified |
-| LGPD-04 | P1: Transparência Pública e Aceite no Cadastro | Phase 2 | Pending |
-| LGPD-05 | P1: Transparência Pública e Aceite no Cadastro | Phase 2 | Pending |
+| LGPD-04 | P1: Transparência Pública e Aceite no Cadastro | Phase 2 | Verified |
+| LGPD-05 | P1: Transparência Pública e Aceite no Cadastro | Phase 2 | Verified |
 | LGPD-06 | P1: Direitos do Titular — Retificação, Acesso e Portabilidade | Phase 3 | Pending |
 | LGPD-07 | P1: Direitos do Titular — Retificação, Acesso e Portabilidade | Phase 3 | Pending |
 | LGPD-08 | P1: Direitos do Titular — Retificação, Acesso e Portabilidade | Phase 3 | Pending |
 | LGPD-09 | P1: Direitos do Titular — Retificação, Acesso e Portabilidade | Phase 3 | Pending |
 | LGPD-10 | P1: Encerramento e Anonimização de Conta | Phase 3 | Pending |
-| LGPD-11 | P1: Encerramento e Anonimização de Conta | Phase 3 | Pending |
+| LGPD-11 | P1: Encerramento e Anonimização de Conta | Phase 3 | Verified |
 | LGPD-12 | P2: Consentimento em Grupos Familiares, Saída Voluntária e Titularidade | Phase 4 | Pending |
 | LGPD-13 | P2: Consentimento em Grupos Familiares, Saída Voluntária e Titularidade | Phase 4 | Pending |
 | LGPD-14 | P2: Consentimento em Grupos Familiares, Saída Voluntária e Titularidade | Phase 4 | Pending |

@@ -153,6 +153,27 @@ describe('JWT Security Configuration (SEC-CRIT-03)', () => {
       });
     });
 
+    it('should reject request with UnauthorizedException when user account is anonymized', async () => {
+      const validToken = 'valid.jwt.token';
+      const mockReq = {
+        headers: {
+          authorization: `Bearer ${validToken}`,
+        },
+      };
+
+      mockUsersService.findById.mockResolvedValue({
+        id: 'user-1',
+        email: 'deleted_user-1@anonymized.local',
+        name: 'Usuário excluído',
+        passwordHash: '!revoked',
+        anonymizedAt: new Date(),
+      });
+
+      await expect(
+        jwtStrategy.validate(mockReq, { sub: 'user-1', email: 'user@test.com' }),
+      ).rejects.toThrow(new UnauthorizedException('Usuário não encontrado ou sessão expirada'));
+    });
+
     it('should revoke token and return success message in AuthController.logout', async () => {
       const mockAuthService = {} as any;
       const controller = new AuthController(mockAuthService, blacklistService);

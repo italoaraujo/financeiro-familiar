@@ -192,12 +192,12 @@ T11 → T12 → T13 → T14
 
 **Done when**:
 
-- [ ] `RegisterDto` exige `acceptedPrivacyPolicy === true` e `AuthService.register` persiste `privacyAcceptedAt`
-- [ ] `GET /auth/privacy-info` retorna metadados de controlador/DPO e prazos de retenção configurados via `.env`
-- [ ] `AuthService.login` e `JwtStrategy.validate` rejeitam usuários com `anonymizedAt !== null` (`HTTP 401`)
-- [ ] `AuthModule` utiliza `forwardRef(() => UsersModule)` e testes em `register-dto.spec.ts`, `auth.service.spec.ts` e `auth-security.spec.ts` passam
-- [ ] Gate check passes: `cd backend && npm test && npm run build`
-- [ ] Test count: 462+ tests pass
+- [x] `RegisterDto` exige `acceptedPrivacyPolicy === true` e `AuthService.register` persiste `privacyAcceptedAt`
+- [x] `GET /auth/privacy-info` retorna metadados de controlador/DPO e prazos de retenção configurados via `.env`
+- [x] `AuthService.login` e `JwtStrategy.validate` rejeitam usuários com `anonymizedAt !== null` (`HTTP 401`)
+- [x] `AuthModule` utiliza `forwardRef(() => UsersModule)` e testes em `register-dto.spec.ts`, `auth.service.spec.ts` e `auth-security.spec.ts` passam
+- [x] Gate check passes: `cd backend && npm test && npm run build`
+- [x] Test count: 462+ tests pass
 
 **Tests**: unit
 **Gate**: full
