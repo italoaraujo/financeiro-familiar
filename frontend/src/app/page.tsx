@@ -117,7 +117,7 @@ export default function DashboardPage() {
             </div>
             {!isViewer && (
               <Link
-                href="/transactions"
+                href="/transactions?new=true"
                 className="inline-flex items-center justify-center gap-2 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-slate-950 font-semibold px-4 py-2 rounded-xl text-xs sm:text-sm shadow-lg shadow-emerald-500/20 transition-all"
               >
                 <Plus className="h-4 w-4 shrink-0" />
