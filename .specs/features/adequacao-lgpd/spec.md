@@ -6,10 +6,10 @@ O Sistema Financeiro Pessoal e Familiar armazena dados pessoais e financeiros co
 
 ## Goals
 
-- [ ] Garantir privacidade e controle de acesso nos logs de auditoria, bloqueando leitura de logs órfãos e mascarando PII (`email`, credenciais, `notes` e dados pessoais em `/auth` e `/users`).
-- [ ] Disponibilizar política de privacidade pública (`/privacy`) com registro de aceite no cadastro (`privacyAcceptedAt`) e fluxo de autoatendimento dos direitos do titular (Art. 18) em `/account`.
-- [ ] Exigir consentimento explícito na entrada de grupos familiares (`FamilyInvitation`), permitir saída voluntária de membros e possibilitar transferência de titularidade ou encerramento de grupos solo.
-- [ ] Disponibilizar rotina configurável de retenção e expurgo (`npm run lgpd:purge`) e documentação de governança (ROPA simplificado e resposta a incidentes).
+- [x] Garantir privacidade e controle de acesso nos logs de auditoria, bloqueando leitura de logs órfãos e mascarando PII (`email`, credenciais, `notes` e dados pessoais em `/auth` e `/users`).
+- [x] Disponibilizar política de privacidade pública (`/privacy`) com registro de aceite no cadastro (`privacyAcceptedAt`) e fluxo de autoatendimento dos direitos do titular (Art. 18) em `/account`.
+- [x] Exigir consentimento explícito na entrada de grupos familiares (`FamilyInvitation`), permitir saída voluntária de membros e possibilitar transferência de titularidade ou encerramento de grupos solo.
+- [x] Disponibilizar rotina configurável de retenção e expurgo (`npm run lgpd:purge`) e documentação de governança (ROPA simplificado e resposta a incidentes).
 
 ## Out of Scope
 
@@ -170,7 +170,7 @@ Every ambiguity is resolved or recorded here - nothing is left silently unclear.
 | LGPD-13 | P2: Consentimento em Grupos Familiares, Saída Voluntária e Titularidade | Phase 4 | Verified |
 | LGPD-14 | P2: Consentimento em Grupos Familiares, Saída Voluntária e Titularidade | Phase 4 | Verified |
 | LGPD-15 | P2: Consentimento em Grupos Familiares, Saída Voluntária e Titularidade | Phase 4 | Verified |
-| LGPD-16 | P2: Governança e Documentação LGPD | Phase 5 | Pending |
+| LGPD-16 | P2: Governança e Documentação LGPD | Phase 5 | Verified |
 
 **ID format:** `LGPD-[NUMBER]`
 
@@ -182,8 +182,8 @@ Every ambiguity is resolved or recorded here - nothing is left silently unclear.
 
 ## Success Criteria
 
-- [ ] `GET /audit-logs/:id` bloqueia logs sem `userId` (`403`) e payloads gravados mascaram e-mails, notas e PII em `/auth` e `/users`.
-- [ ] `/privacy` acessível sem autenticação e `POST /auth/register` exige aceite e grava `privacyAcceptedAt`.
-- [ ] `/account` permite editar perfil, trocar senha (revogando token), baixar JSON completo de portabilidade, visualizar logs próprios e encerrar conta com anonimização familiar íntegra.
-- [ ] `/family` opera via convites explícitos, permite saída voluntária, transferência de titularidade e exclusão de grupo solo.
-- [ ] `npm test`, `npm run build` (backend) e `npm run lint && npm run build` (frontend) passam 100% com aprovação do Verifier independente.
+- [x] `GET /audit-logs/:id` bloqueia logs sem `userId` (`403`) e payloads gravados mascaram e-mails, notas e PII em `/auth` e `/users`.
+- [x] `/privacy` acessível sem autenticação e `POST /auth/register` exige aceite e grava `privacyAcceptedAt`.
+- [x] `/account` permite editar perfil, trocar senha (revogando token), baixar JSON completo de portabilidade, visualizar logs próprios e encerrar conta com anonimização familiar íntegra.
+- [x] `/family` opera via convites explícitos, permite saída voluntária, transferência de titularidade e exclusão de grupo solo.
+- [x] `npm test`, `npm run build` (backend) e `npm run lint && npm run build` (frontend) passam 100% com aprovação do Verifier independente.

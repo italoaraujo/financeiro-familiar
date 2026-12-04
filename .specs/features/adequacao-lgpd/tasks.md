@@ -426,9 +426,9 @@ T11 → T12 → T13 → T14
 
 **Done when**:
 
-- [ ] `docs/LGPD_GOVERNANCA.md` documenta ROPA, política de retenção/cron e plano de incidentes
-- [ ] `.env.example` documenta variáveis opcionais `LGPD_*` e `.specs/STATE.md` contém `AD-034` preservando `AD-001`..`AD-033`
-- [ ] Gate check passes: `cd backend && npx prisma validate && npx prisma generate && npm test && npm run build && cd ../frontend && npm run lint && npm run build`
+- [x] `docs/LGPD_GOVERNANCA.md` documenta ROPA, política de retenção/cron e plano de incidentes
+- [x] `.env.example` documenta variáveis opcionais `LGPD_*` e `.specs/STATE.md` contém `AD-034` preservando `AD-001`..`AD-033`
+- [x] Gate check passes: `cd backend && npx prisma validate && npx prisma generate && npm test && npm run build && cd ../frontend && npm run lint && npm run build`
 
 **Tests**: none
 **Gate**: build
