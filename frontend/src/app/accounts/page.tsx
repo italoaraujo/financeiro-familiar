@@ -173,7 +173,9 @@ export default function AccountsPage() {
             </div>
             <div className="min-w-0">
               <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">Saldo Total Consolidado</p>
-              <h2 className="text-xl sm:text-2xl md:text-3xl font-bold text-white mt-0.5 truncate">{formatCurrency(totalBalance)}</h2>
+              <h2 className="text-xl sm:text-2xl md:text-3xl font-bold text-white mt-0.5 truncate">
+                {loading ? '...' : formatCurrency(totalBalance)}
+              </h2>
             </div>
           </div>
           <span className="text-xs text-slate-400 font-medium">

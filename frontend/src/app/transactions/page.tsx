@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, useEffect, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import AppShell from '../../components/layout/AppShell';
 import { useAuth } from '../../context/AuthContext';
 import { apiRequest } from '../../lib/api';
@@ -48,8 +49,10 @@ function mapSplitsForPayload(splitValue: PersonSplitValue) {
   });
 }
 
-export default function TransactionsPage() {
+function TransactionsContent() {
   const { user, selectedFamilyId, isViewer } = useAuth();
+  const router = useRouter();
+  const searchParams = useSearchParams();
   const [loading, setLoading] = useState(true);
   const [transactions, setTransactions] = useState<any[]>([]);
   const [meta, setMeta] = useState<any>({ total: 0, page: 1, limit: 15, totalPages: 1 });
@@ -170,6 +173,16 @@ export default function TransactionsPage() {
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    if (!user) return;
+    if (searchParams.get('new') === 'true') {
+      if (!isViewer) {
+        setIsModalOpen(true);
+      }
+      router.replace('/transactions', { scroll: false });
+    }
+  }, [user, searchParams, isViewer, router]);
 
   useEffect(() => {
     if (user) {
@@ -1512,5 +1525,13 @@ export default function TransactionsPage() {
         </Modal>
       </div>
     </AppShell>
+  );
+}
+
+export default function TransactionsPage() {
+  return (
+    <Suspense fallback={null}>
+      <TransactionsContent />
+    </Suspense>
   );
 }
