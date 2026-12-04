@@ -244,13 +244,13 @@ T11 → T12 → T13 → T14
 
 **Done when**:
 
-- [ ] `getProfile` e `exportUserData` nunca retornam `passwordHash` nem transações privadas de terceiros
-- [ ] `updateProfile` exige `currentPassword` ao trocar e-mail, verifica unicidade (`409`) e sincroniza `Person`
-- [ ] `changePassword` valida senha atual e política forte contra nome/e-mail atual
-- [ ] `anonymizeAndDeleteAccount` bloqueia `OWNER` com membros (`409`), apaga famílias solo e dados pessoais (`familyId: null`), sanitiza `isPrivate` compartilhado, anonimiza `Person`, `AuditLog` e `User`
-- [ ] Suíte unitária `backend/test/unit/users.service.spec.ts` criada e passando
-- [ ] Gate check passes: `cd backend && npm test`
-- [ ] Test count: 482+ tests pass
+- [x] `getProfile` e `exportUserData` nunca retornam `passwordHash` nem transações privadas de terceiros
+- [x] `updateProfile` exige `currentPassword` ao trocar e-mail, verifica unicidade (`409`) e sincroniza `Person`
+- [x] `changePassword` valida senha atual e política forte contra nome/e-mail atual
+- [x] `anonymizeAndDeleteAccount` bloqueia `OWNER` com membros (`409`), apaga famílias solo e dados pessoais (`familyId: null`), sanitiza `isPrivate` compartilhado, anonimiza `Person`, `AuditLog` e `User`
+- [x] Suíte unitária `backend/test/unit/users.service.spec.ts` criada e passando
+- [x] Gate check passes: `cd backend && npm test`
+- [x] Test count: 485+ tests pass
 
 **Tests**: unit
 **Gate**: quick
