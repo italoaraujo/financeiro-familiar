@@ -166,10 +166,10 @@ Every ambiguity is resolved or recorded here - nothing is left silently unclear.
 | LGPD-09 | P1: Direitos do Titular — Retificação, Acesso e Portabilidade | Phase 3 | Verified |
 | LGPD-10 | P1: Encerramento e Anonimização de Conta | Phase 3 | Verified |
 | LGPD-11 | P1: Encerramento e Anonimização de Conta | Phase 3 | Verified |
-| LGPD-12 | P2: Consentimento em Grupos Familiares, Saída Voluntária e Titularidade | Phase 4 | Pending |
-| LGPD-13 | P2: Consentimento em Grupos Familiares, Saída Voluntária e Titularidade | Phase 4 | Pending |
-| LGPD-14 | P2: Consentimento em Grupos Familiares, Saída Voluntária e Titularidade | Phase 4 | Pending |
-| LGPD-15 | P2: Consentimento em Grupos Familiares, Saída Voluntária e Titularidade | Phase 4 | Pending |
+| LGPD-12 | P2: Consentimento em Grupos Familiares, Saída Voluntária e Titularidade | Phase 4 | Verified |
+| LGPD-13 | P2: Consentimento em Grupos Familiares, Saída Voluntária e Titularidade | Phase 4 | Verified |
+| LGPD-14 | P2: Consentimento em Grupos Familiares, Saída Voluntária e Titularidade | Phase 4 | Verified |
+| LGPD-15 | P2: Consentimento em Grupos Familiares, Saída Voluntária e Titularidade | Phase 4 | Verified |
 | LGPD-16 | P2: Governança e Documentação LGPD | Phase 5 | Pending |
 
 **ID format:** `LGPD-[NUMBER]`

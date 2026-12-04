@@ -325,11 +325,11 @@ T11 → T12 → T13 → T14
 
 **Done when**:
 
-- [ ] Rotas `GET /families/invitations/pending`, `POST /families/invitations/:invitationId/accept|decline` declaradas antes de `@Get(':id')`
-- [ ] Rotas `POST/GET/DELETE /families/:id/invitations`, `POST /families/:id/leave`, `PATCH /families/:id/transfer-ownership` e `DELETE /families/:id` implementadas
-- [ ] Suíte `backend/test/unit/families.controller.spec.ts` criada e passando
-- [ ] Gate check passes: `cd backend && npm test && npm run build`
-- [ ] Test count: 508+ tests pass
+- [x] Rotas `GET /families/invitations/pending`, `POST /families/invitations/:invitationId/accept|decline` declaradas antes de `@Get(':id')`
+- [x] Rotas `POST/GET/DELETE /families/:id/invitations`, `POST /families/:id/leave`, `PATCH /families/:id/transfer-ownership` e `DELETE /families/:id` implementadas
+- [x] Suíte `backend/test/unit/families.controller.spec.ts` criada e passando
+- [x] Gate check passes: `cd backend && npm test && npm run build`
+- [x] Test count: 506+ tests pass
 
 **Tests**: unit
 **Gate**: full
