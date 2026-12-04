@@ -279,18 +279,18 @@
 - **Active Feature**: `adequacao-lgpd`
 - **Total Tasks**: 14
 - **Completed Tasks**: 14 / 14 (100%)
-- **Status**: **VERIFYING**
-- **Build Status**: Executando gate final de backend (`prisma validate/generate`, Jest, `npm run build`) e frontend (`npm run lint`, `npm run build`) antes do Verifier independente
-- **Gates Verified**: `validate_spec.py --strict` (0 errors, 0 warnings), `validate_tasks.py` (0 errors)
+- **Status**: **COMPLETE**
+- **Build Status**: Backend `prisma validate` e `npm run build` limpos; suíte Jest aprovada (38 suites, 506/506 testes, +59 novos); Frontend `npm run lint` (0 erros) e `npm run build` Next.js 16.3.8 Turbopack limpos (15 páginas)
+- **Gates Verified**: `validate_spec.py --strict` (0 errors, 0 warnings), `validate_tasks.py` (0 errors), `validate_state.py` (0 errors), Discrimination Sensor (6/6 killed)
 
 ## Handoff
 
 - **Feature**: .specs/features/adequacao-lgpd
-- **Phase / Task**: Phase 5 / T14 (All 14 tasks implemented; awaiting final gate and independent Verifier)
-- **Completed**: T1 (`f0397e9`), T2 (`ae2c4be`), T3 (`b607aa7`), T4 (`f787aaa`), T5 (`88d16d2`), T6 (`d960bbd`), T7 (`bd54169`), T8 (`eac6d1b`), T9 (`1ecb35a`), T10 (`058fc6b`), T11 (`962c215`), T12 (`2785aa6`), T13 (`3989238`), T14 (governança e AD-034)
-- **In-progress**: Verificação independente (Verifier + discrimination sensor + `validate_state.py`)
-- **Next step**: Concluir Verifier independente e aprovar `validation.md`
+- **Phase / Task**: Phase 5 / T14 (All 14 tasks complete & Independent Verifier PASS)
+- **Completed**: T1 (`f0397e9`), T2 (`ae2c4be`), T3 (`b607aa7`), T4 (`f787aaa`), T5 (`88d16d2`), T6 (`d960bbd`), T7 (`bd54169`), T8 (`eac6d1b`), T9 (`1ecb35a`), T10 (`058fc6b`), T11 (`962c215`), T12 (`2785aa6`), T13 (`3989238`), T14 (`2ee2dfe`), Independent Verifier (`validation.md`, PASS 6/6 killed)
+- **In-progress**: None
+- **Next step**: Revisão do usuário, sincronização do schema no banco via `prisma db push` (ou restart do container `api`), e push/merge conforme autorizado
 - **Blockers**: none
-- **Uncommitted files**: T14 files pending commit after gate check
+- **Uncommitted files**: none
 - **Branch**: feature/lgpd
 
