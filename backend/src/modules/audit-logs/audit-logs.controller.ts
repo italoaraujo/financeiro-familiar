@@ -55,7 +55,7 @@ export class AuditLogsController {
 
     if (log.familyId) {
       await this.ensureFamilyAdminAccess(userId, log.familyId);
-    } else if (log.userId && log.userId !== userId) {
+    } else if (log.userId !== userId) {
       throw new ForbiddenException('Você não tem permissão para visualizar este log de auditoria');
     }
 

@@ -155,7 +155,7 @@ Every ambiguity is resolved or recorded here - nothing is left silently unclear.
 
 | Requirement ID | Story | Phase | Status |
 | -------------- | ----- | ----- | ------ |
-| LGPD-01 | P1: Privacidade nos Logs, Retenção e Correção de Brecha | Phase 1 | Pending |
+| LGPD-01 | P1: Privacidade nos Logs, Retenção e Correção de Brecha | Phase 1 | Verified |
 | LGPD-02 | P1: Privacidade nos Logs, Retenção e Correção de Brecha | Phase 1 | Pending |
 | LGPD-03 | P1: Privacidade nos Logs, Retenção e Correção de Brecha | Phase 1 | Pending |
 | LGPD-04 | P1: Transparência Pública e Aceite no Cadastro | Phase 2 | Pending |

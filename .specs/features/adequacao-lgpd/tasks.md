@@ -114,10 +114,10 @@ T11 → T12 → T13 → T14
 
 **Done when**:
 
-- [ ] `findById` rejeita com `ForbiddenException` quando `log.familyId === null` e `log.userId !== userId` (incluindo `userId === null`)
-- [ ] Teste unitário cobrindo log com `userId: null` adicionado em `audit-logs.controller.spec.ts`
-- [ ] Gate check passes: `cd backend && npm test`
-- [ ] Test count: 448+ tests pass
+- [x] `findById` rejeita com `ForbiddenException` quando `log.familyId === null` e `log.userId !== userId` (incluindo `userId === null`)
+- [x] Teste unitário cobrindo log com `userId: null` adicionado em `audit-logs.controller.spec.ts`
+- [x] Gate check passes: `cd backend && npm test`
+- [x] Test count: 448+ tests pass
 
 **Tests**: unit
 **Gate**: quick

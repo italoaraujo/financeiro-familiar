@@ -130,5 +130,14 @@ describe('AuditLogsController', () => {
         controller.findById('user-unauthorized', 'log-1'),
       ).rejects.toThrow(ForbiddenException);
     });
+
+    it('deve lançar ForbiddenException ao tentar consultar log sem familyId e sem userId', async () => {
+      const unownedLog = { ...mockLog, familyId: null, userId: null };
+      auditLogsService.findById.mockResolvedValue(unownedLog);
+
+      await expect(
+        controller.findById('user-unauthorized', 'log-1'),
+      ).rejects.toThrow(ForbiddenException);
+    });
   });
 });
