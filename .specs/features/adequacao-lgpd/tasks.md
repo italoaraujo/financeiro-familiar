@@ -219,10 +219,10 @@ T11 → T12 → T13 → T14
 
 **Done when**:
 
-- [ ] `UpdateProfileDto`, `ChangePasswordDto` e `DeleteAccountDto` validam tamanhos máximos (`AD-023`), política de 8 regras (`AD-025`) e `confirmationText === 'EXCLUIR'`
-- [ ] Testes unitários criados em `backend/test/unit/users-dto.spec.ts`
-- [ ] Gate check passes: `cd backend && npm test`
-- [ ] Test count: 470+ tests pass
+- [x] `UpdateProfileDto`, `ChangePasswordDto` e `DeleteAccountDto` validam tamanhos máximos (`AD-023`), política de 8 regras (`AD-025`) e `confirmationText === 'EXCLUIR'`
+- [x] Testes unitários criados em `backend/test/unit/users-dto.spec.ts`
+- [x] Gate check passes: `cd backend && npm test`
+- [x] Test count: 472+ tests pass
 
 **Tests**: unit
 **Gate**: quick
