@@ -401,10 +401,10 @@ T11 → T12 → T13 → T14
 
 **Done when**:
 
-- [ ] Convites recebidos aparecem em `/family` mesmo sem família vinculada e atualizam contexto ao aceitar/recusar
-- [ ] `OWNER`/`ADMIN` visualizam e cancelam convites enviados; não-`OWNER` podem sair; `OWNER` pode transferir titularidade ou excluir grupo solo
-- [ ] Modal de pessoa sem login exibe aviso de minimização (Art. 14) e `AppShell` exibe contador de convites pendentes
-- [ ] Gate check passes: `cd frontend && npm run lint && npm run build`
+- [x] Convites recebidos aparecem em `/family` mesmo sem família vinculada e atualizam contexto ao aceitar/recusar
+- [x] `OWNER`/`ADMIN` visualizam e cancelam convites enviados; não-`OWNER` podem sair; `OWNER` pode transferir titularidade ou excluir grupo solo
+- [x] Modal de pessoa sem login exibe aviso de minimização (Art. 14) e `AppShell` exibe contador de convites pendentes
+- [x] Gate check passes: `cd frontend && npm run lint && npm run build`
 
 **Tests**: none
 **Gate**: build

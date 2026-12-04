@@ -15,6 +15,10 @@ import {
   Eye,
   Trash2,
   X,
+  Mail,
+  Check,
+  LogOut,
+  ArrowRightLeft,
 } from 'lucide-react';
 import { Modal } from '../../components/ui/Modal';
 
@@ -24,13 +28,19 @@ export default function FamilyPage() {
   const [families, setFamilies] = useState<any[]>([]);
   const [currentFamily, setCurrentFamily] = useState<any>(null);
   const [people, setPeople] = useState<any[]>([]);
+  const [pendingInvitations, setPendingInvitations] = useState<any[]>([]);
+  const [sentInvitations, setSentInvitations] = useState<any[]>([]);
 
   const canManageFamily = !isViewer && (currentFamilyRole === 'OWNER' || currentFamilyRole === 'ADMIN' || !selectedFamilyId);
+  const activeRole = currentFamily?.role || currentFamilyRole;
+  const isOwnerOfCurrent = activeRole === 'OWNER';
 
   // Modals
   const [isFamilyModalOpen, setIsFamilyModalOpen] = useState(false);
   const [isMemberModalOpen, setIsMemberModalOpen] = useState(false);
   const [isPersonModalOpen, setIsPersonModalOpen] = useState(false);
+  const [isTransferModalOpen, setIsTransferModalOpen] = useState(false);
+  const [newOwnerUserId, setNewOwnerUserId] = useState('');
 
   // New Family Form
   const [familyName, setFamilyName] = useState('');
@@ -49,8 +59,12 @@ export default function FamilyPage() {
   const loadData = async () => {
     setLoading(true);
     try {
-      const fams = await apiRequest('/families');
+      const [fams, incomingInvites] = await Promise.all([
+        apiRequest('/families'),
+        apiRequest('/families/invitations/pending').catch(() => []),
+      ]);
       setFamilies(fams || []);
+      setPendingInvitations(incomingInvites || []);
 
       if (fams && fams.length > 0) {
         const activeFamId = selectedFamilyId || fams[0].family?.id || fams[0].id;
@@ -61,9 +75,17 @@ export default function FamilyPage() {
         const familyData = details?.family ? { ...details.family, role: details.role } : details;
         setCurrentFamily(familyData);
         setPeople(ppl || []);
+
+        if (familyData?.role === 'OWNER' || familyData?.role === 'ADMIN') {
+          const outgoing = await apiRequest(`/families/${activeFamId}/invitations`).catch(() => []);
+          setSentInvitations(outgoing || []);
+        } else {
+          setSentInvitations([]);
+        }
       } else {
         setCurrentFamily(null);
         setPeople([]);
+        setSentInvitations([]);
       }
     } catch (err) {
       console.error('Error loading family data:', err);
@@ -110,7 +132,7 @@ export default function FamilyPage() {
     setSubmitting(true);
 
     try {
-      await apiRequest(`/families/${currentFamily.id}/members`, {
+      await apiRequest(`/families/${currentFamily.id}/invitations`, {
         method: 'POST',
         body: JSON.stringify({
           email: memberEmail,
@@ -122,9 +144,94 @@ export default function FamilyPage() {
       setMemberEmail('');
       loadData();
     } catch (err: any) {
-      alert(err.message || 'Erro ao adicionar membro');
+      alert(err.message || 'Erro ao enviar convite');
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleAcceptInvitation = async (invitationId: string) => {
+    try {
+      await apiRequest(`/families/invitations/${invitationId}/accept`, { method: 'POST' });
+      await refreshUserData();
+      loadData();
+    } catch (err: any) {
+      alert(err.message || 'Erro ao aceitar convite');
+    }
+  };
+
+  const handleDeclineInvitation = async (invitationId: string) => {
+    try {
+      await apiRequest(`/families/invitations/${invitationId}/decline`, { method: 'POST' });
+      loadData();
+    } catch (err: any) {
+      alert(err.message || 'Erro ao recusar convite');
+    }
+  };
+
+  const handleCancelInvitation = async (invitationId: string) => {
+    if (!currentFamily || !confirm('Deseja cancelar este convite pendente?')) return;
+    try {
+      await apiRequest(`/families/${currentFamily.id}/invitations/${invitationId}`, { method: 'DELETE' });
+      loadData();
+    } catch (err: any) {
+      alert(err.message || 'Erro ao cancelar convite');
+    }
+  };
+
+  const handleLeaveFamily = async () => {
+    if (
+      !currentFamily ||
+      !confirm(
+        `Deseja sair do grupo "${currentFamily.name}"? Você perderá acesso aos dados do grupo, mantendo seus lançamentos históricos atribuídos.`,
+      )
+    )
+      return;
+    try {
+      await apiRequest(`/families/${currentFamily.id}/leave`, { method: 'POST' });
+      setSelectedFamilyId(null);
+      await refreshUserData();
+      loadData();
+    } catch (err: any) {
+      alert(err.message || 'Erro ao sair do grupo familiar');
+    }
+  };
+
+  const handleTransferOwnership = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!currentFamily || !newOwnerUserId) return;
+    setSubmitting(true);
+    try {
+      await apiRequest(`/families/${currentFamily.id}/transfer-ownership`, {
+        method: 'PATCH',
+        body: JSON.stringify({ newOwnerUserId }),
+      });
+      setIsTransferModalOpen(false);
+      setNewOwnerUserId('');
+      await refreshUserData();
+      loadData();
+    } catch (err: any) {
+      alert(err.message || 'Erro ao transferir titularidade');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleDeleteFamily = async () => {
+    if (
+      !currentFamily ||
+      !confirm(
+        `Deseja excluir permanentemente o grupo solo "${currentFamily.name}" e todos os seus dados financeiros? Esta ação é irreversível.`,
+      )
+    )
+      return;
+    try {
+      await apiRequest(`/families/${currentFamily.id}`, { method: 'DELETE' });
+      setSelectedFamilyId(null);
+      await refreshUserData();
+      loadData();
+    } catch (err: any) {
+      alert(err.message || 'Erro ao excluir grupo familiar');
     }
   };
 
@@ -235,6 +342,50 @@ export default function FamilyPage() {
           </div>
         </div>
 
+        {/* Incoming Pending Invitations */}
+        {pendingInvitations.length > 0 && (
+          <div className="bg-emerald-950/30 border border-emerald-500/30 rounded-2xl p-4 sm:p-5 space-y-3 shadow-xl">
+            <div className="flex items-center gap-2 text-emerald-300 font-bold text-sm sm:text-base">
+              <Mail className="h-4 w-4 shrink-0" />
+              <span>Convites Pendentes Recebidos ({pendingInvitations.length})</span>
+            </div>
+            <div className="space-y-2.5">
+              {pendingInvitations.map((inv: any) => (
+                <div
+                  key={inv.id}
+                  className="bg-slate-900/90 border border-slate-800 rounded-xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                >
+                  <div className="min-w-0">
+                    <p className="font-semibold text-white text-xs sm:text-sm truncate">
+                      {inv.family?.name || 'Grupo Familiar'}
+                    </p>
+                    <p className="text-[11px] sm:text-xs text-slate-400">
+                      Convidado por <strong>{inv.invitedBy?.name || 'Administrador'}</strong> • Papel:{' '}
+                      <span className="font-mono text-emerald-400">{inv.role}</span>
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      onClick={() => handleAcceptInvitation(inv.id)}
+                      className="inline-flex items-center gap-1.5 bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-bold px-3.5 py-1.5 rounded-lg text-xs transition-colors"
+                    >
+                      <Check className="h-3.5 w-3.5" />
+                      <span>Aceitar</span>
+                    </button>
+                    <button
+                      onClick={() => handleDeclineInvitation(inv.id)}
+                      className="inline-flex items-center gap-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold px-3.5 py-1.5 rounded-lg text-xs border border-slate-700 transition-colors"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                      <span>Recusar</span>
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
         {/* Family Details Card */}
         {loading ? (
           <div className="py-12 text-center text-slate-500 text-xs sm:text-sm">Carregando grupo familiar...</div>
@@ -278,6 +429,37 @@ export default function FamilyPage() {
                 <span className="text-xs bg-emerald-500/10 text-emerald-300 border border-emerald-500/20 px-2.5 py-1 rounded-lg font-medium">
                   {currentFamily?.members?.length || 0} membros com login
                 </span>
+                {!isOwnerOfCurrent && (
+                  <button
+                    onClick={handleLeaveFamily}
+                    className="inline-flex items-center gap-1.5 text-xs bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/30 px-2.5 py-1 rounded-lg font-semibold transition-colors"
+                  >
+                    <LogOut className="h-3.5 w-3.5" />
+                    <span>Sair do Grupo</span>
+                  </button>
+                )}
+                {isOwnerOfCurrent && (currentFamily?.members?.length || 0) > 1 && (
+                  <button
+                    onClick={() => {
+                      const firstOther = currentFamily.members.find((m: any) => m.user?.id !== user?.id);
+                      setNewOwnerUserId(firstOther?.user?.id || '');
+                      setIsTransferModalOpen(true);
+                    }}
+                    className="inline-flex items-center gap-1.5 text-xs bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border border-amber-500/30 px-2.5 py-1 rounded-lg font-semibold transition-colors"
+                  >
+                    <ArrowRightLeft className="h-3.5 w-3.5" />
+                    <span>Transferir Titularidade</span>
+                  </button>
+                )}
+                {isOwnerOfCurrent && (currentFamily?.members?.length || 0) <= 1 && (
+                  <button
+                    onClick={handleDeleteFamily}
+                    className="inline-flex items-center gap-1.5 text-xs bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/30 px-2.5 py-1 rounded-lg font-semibold transition-colors"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    <span>Excluir Grupo</span>
+                  </button>
+                )}
               </div>
             </div>
 
@@ -401,6 +583,37 @@ export default function FamilyPage() {
                 ))}
               </div>
             </div>
+
+            {/* Sent Invitations (OWNER / ADMIN) */}
+            {canManageFamily && sentInvitations.length > 0 && (
+              <div className="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 sm:p-6 shadow-xl">
+                <h3 className="text-sm sm:text-base font-bold text-white mb-1">Convites Enviados (Aguardando Aceite)</h3>
+                <p className="text-xs text-slate-400 mb-4">
+                  O usuário convidado só passa a integrar a família após aceitar o convite explicitamente.
+                </p>
+                <div className="divide-y divide-slate-800/80">
+                  {sentInvitations.map((inv: any) => (
+                    <div key={inv.id} className="py-3 flex items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="font-semibold text-white text-xs sm:text-sm truncate">
+                          {inv.invitedUser?.name || inv.invitedUser?.email}
+                        </p>
+                        <p className="text-[11px] text-slate-400 truncate">
+                          {inv.invitedUser?.email} • Papel: {inv.role}
+                        </p>
+                      </div>
+                      <button
+                        onClick={() => handleCancelInvitation(inv.id)}
+                        className="inline-flex items-center gap-1 text-xs text-rose-400 hover:text-rose-300 bg-rose-500/10 hover:bg-rose-500/20 px-2.5 py-1.5 rounded-lg border border-rose-500/20 shrink-0"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                        <span>Cancelar</span>
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         )}
 
@@ -479,7 +692,9 @@ export default function FamilyPage() {
                   placeholder="usuario@email.com"
                   className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2 sm:py-2.5 text-xs sm:text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
                 />
-                <p className="text-[11px] text-slate-500 mt-1">O usuário já deve possuir cadastro prévio na plataforma.</p>
+                <p className="text-[11px] text-slate-500 mt-1">
+                  O usuário já deve possuir cadastro prévio e precisará aceitar o convite antes de ingressar.
+                </p>
               </div>
 
               <div>
@@ -500,7 +715,7 @@ export default function FamilyPage() {
                 disabled={submitting}
                 className="w-full mt-4 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-slate-950 font-bold py-2.5 sm:py-3 px-4 rounded-xl shadow-lg shadow-emerald-500/20 transition-all disabled:opacity-50 text-xs sm:text-sm"
               >
-                {submitting ? 'Adicionando...' : 'Adicionar Membro ao Grupo'}
+                {submitting ? 'Enviando convite...' : 'Enviar Convite'}
               </button>
             </form>
           </div>
@@ -533,7 +748,9 @@ export default function FamilyPage() {
                   placeholder="Ex: Filho Pedro, Esposa, Mãe..."
                   className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2 sm:py-2.5 text-xs sm:text-sm text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
                 />
-                <p className="text-[11px] text-slate-500 mt-1">Não requer e-mail ou senha.</p>
+                <p className="text-[11px] text-slate-500 mt-1">
+                  Não requer e-mail ou senha. (LGPD Art. 14: informe apenas o nome/apelido mínimo necessário).
+                </p>
               </div>
 
               <div>
@@ -568,6 +785,55 @@ export default function FamilyPage() {
                 className="w-full mt-4 bg-gradient-to-r from-purple-500 to-indigo-500 hover:from-purple-600 hover:to-indigo-600 text-white font-bold py-2.5 sm:py-3 px-4 rounded-xl shadow-lg shadow-purple-500/20 transition-all disabled:opacity-50 text-xs sm:text-sm"
               >
                 {submitting ? 'Cadastrando...' : 'Cadastrar Pessoa'}
+              </button>
+            </form>
+          </div>
+        </Modal>
+
+        {/* Transfer Ownership Modal */}
+        <Modal isOpen={isTransferModalOpen} onClose={() => setIsTransferModalOpen(false)}>
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-md max-h-[90vh] overflow-y-auto p-4 sm:p-6 shadow-2xl relative my-auto">
+            <button
+              onClick={() => setIsTransferModalOpen(false)}
+              className="absolute right-3.5 top-3.5 text-slate-400 hover:text-white p-1.5 rounded-lg hover:bg-slate-800 transition-colors"
+              aria-label="Fechar"
+            >
+              <X className="h-5 w-5" />
+            </button>
+
+            <h2 className="text-lg sm:text-xl font-bold text-white mb-2 pr-6">Transferir Titularidade</h2>
+            <p className="text-xs text-slate-400 mb-4">
+              Selecione o membro que passará a ser o proprietário (OWNER) de <strong>{currentFamily?.name}</strong>.
+              Você permanecerá no grupo como Administrador (ADMIN).
+            </p>
+
+            <form onSubmit={handleTransferOwnership} className="space-y-4">
+              <div>
+                <label className="block text-xs font-semibold uppercase text-slate-400 mb-1">
+                  Novo Proprietário *
+                </label>
+                <select
+                  required
+                  value={newOwnerUserId}
+                  onChange={(e) => setNewOwnerUserId(e.target.value)}
+                  className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs sm:text-sm text-white focus:outline-none focus:ring-2 focus:ring-amber-500"
+                >
+                  {currentFamily?.members
+                    ?.filter((m: any) => m.user?.id !== user?.id)
+                    .map((m: any) => (
+                      <option key={m.user.id} value={m.user.id}>
+                        {m.user.name} ({m.user.email})
+                      </option>
+                    ))}
+                </select>
+              </div>
+
+              <button
+                type="submit"
+                disabled={submitting || !newOwnerUserId}
+                className="w-full bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold py-2.5 sm:py-3 px-4 rounded-xl transition-all disabled:opacity-50 text-xs sm:text-sm"
+              >
+                {submitting ? 'Transferindo...' : 'Confirmar Transferência'}
               </button>
             </form>
           </div>

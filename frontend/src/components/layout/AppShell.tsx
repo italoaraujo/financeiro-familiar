@@ -5,6 +5,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '../../context/AuthContext';
+import { apiRequest } from '../../lib/api';
 import {
   LayoutDashboard,
   ArrowLeftRight,
@@ -30,6 +31,7 @@ interface AppShellProps {
 export default function AppShell({ children }: AppShellProps) {
   const { user, selectedFamilyId, setSelectedFamilyId, logout, isLoading, isViewer } = useAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [pendingInvitesCount, setPendingInvitesCount] = useState(0);
   const pathname = usePathname();
   const router = useRouter();
 
@@ -38,6 +40,21 @@ export default function AppShell({ children }: AppShellProps) {
       router.push('/login');
     }
   }, [user, isLoading, router]);
+
+  useEffect(() => {
+    if (!user) return;
+    let active = true;
+    apiRequest<any[]>('/families/invitations/pending')
+      .then((list) => {
+        if (active && Array.isArray(list)) {
+          setPendingInvitesCount(list.length);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [user, pathname]);
 
   // Close mobile drawer whenever route changes
   useEffect(() => {
@@ -113,7 +130,12 @@ export default function AppShell({ children }: AppShellProps) {
               }`}
             >
               <Icon className={`h-4 w-4 shrink-0 ${isActive ? 'text-emerald-400' : 'text-slate-400'}`} />
-              <span className="truncate">{item.name}</span>
+              <span className="truncate flex-1">{item.name}</span>
+              {item.href === '/family' && pendingInvitesCount > 0 && (
+                <span className="px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-emerald-500 text-slate-950 shrink-0">
+                  {pendingInvitesCount}
+                </span>
+              )}
             </Link>
           );
         })}
