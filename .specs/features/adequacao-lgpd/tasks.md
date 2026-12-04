@@ -165,12 +165,12 @@ T11 → T12 → T13 → T14
 
 **Done when**:
 
-- [ ] `AuditLogsService.anonymizeExpiredLogs` limpa `ipAddress`, `userAgent`, `oldData` e `newData` de logs expirados
-- [ ] `runLgpdPurge` remove `RevokedToken` expirados e expurga registros soft-deleted antigos respeitando dependências ativas
-- [ ] Scripts `lgpd:purge`, `lgpd:purge:prod` e compilação no `build` configurados em `backend/package.json`
-- [ ] Testes unitários adicionados em `audit-logs.service.spec.ts` e `lgpd-purge.spec.ts`
-- [ ] Gate check passes: `cd backend && npm test && npm run build`
-- [ ] Test count: 456+ tests pass
+- [x] `AuditLogsService.anonymizeExpiredLogs` limpa `ipAddress`, `userAgent`, `oldData` e `newData` de logs expirados
+- [x] `runLgpdPurge` remove `RevokedToken` expirados e expurga registros soft-deleted antigos respeitando dependências ativas
+- [x] Scripts `lgpd:purge`, `lgpd:purge:prod` e compilação no `build` configurados em `backend/package.json`
+- [x] Testes unitários adicionados em `audit-logs.service.spec.ts` e `lgpd-purge.spec.ts`
+- [x] Gate check passes: `cd backend && npm test && npm run build`
+- [x] Test count: 457+ tests pass
 
 **Tests**: unit
 **Gate**: full

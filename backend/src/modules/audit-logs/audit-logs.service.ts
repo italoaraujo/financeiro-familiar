@@ -118,4 +118,34 @@ export class AuditLogsService {
 
     return log;
   }
+
+  /**
+   * Anonimiza metadados pessoais e payloads antigos de logs conforme política de retenção LGPD.
+   */
+  async anonymizeExpiredLogs(retentionDays: number = 180): Promise<{ anonymizedCount: number }> {
+    if (!Number.isFinite(retentionDays) || retentionDays < 1) {
+      throw new Error('retentionDays deve ser maior ou igual a 1');
+    }
+
+    const cutoff = new Date(Date.now() - retentionDays * 24 * 60 * 60 * 1000);
+    const result = await this.prisma.auditLog.updateMany({
+      where: {
+        createdAt: { lt: cutoff },
+        OR: [
+          { ipAddress: { not: null } },
+          { userAgent: { not: null } },
+          { oldData: { not: Prisma.DbNull } },
+          { newData: { not: Prisma.DbNull } },
+        ],
+      },
+      data: {
+        ipAddress: null,
+        userAgent: null,
+        oldData: Prisma.DbNull,
+        newData: Prisma.DbNull,
+      },
+    });
+
+    return { anonymizedCount: result.count };
+  }
 }

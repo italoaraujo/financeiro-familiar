@@ -34,6 +34,7 @@ describe('AuditLogsService', () => {
         findMany: jest.fn().mockResolvedValue([mockAuditLog]),
         findUnique: jest.fn().mockResolvedValue(mockAuditLog),
         count: jest.fn().mockResolvedValue(1),
+        updateMany: jest.fn().mockResolvedValue({ count: 3 }),
       },
     };
 
@@ -160,6 +161,38 @@ describe('AuditLogsService', () => {
       await expect(service.findById('non-existent-id')).rejects.toThrow(
         NotFoundException,
       );
+    });
+  });
+
+  describe('anonymizeExpiredLogs', () => {
+    it('deve anonimizar ipAddress, userAgent, oldData e newData de logs mais antigos que retentionDays', async () => {
+      const result = await service.anonymizeExpiredLogs(180);
+
+      expect(result).toEqual({ anonymizedCount: 3 });
+      expect(prisma.auditLog.updateMany).toHaveBeenCalledWith({
+        where: {
+          createdAt: { lt: expect.any(Date) },
+          OR: [
+            { ipAddress: { not: null } },
+            { userAgent: { not: null } },
+            { oldData: { not: expect.anything() } },
+            { newData: { not: expect.anything() } },
+          ],
+        },
+        data: {
+          ipAddress: null,
+          userAgent: null,
+          oldData: expect.anything(),
+          newData: expect.anything(),
+        },
+      });
+    });
+
+    it('deve rejeitar retentionDays menor que 1', async () => {
+      await expect(service.anonymizeExpiredLogs(0)).rejects.toThrow(
+        'retentionDays deve ser maior ou igual a 1',
+      );
+      expect(prisma.auditLog.updateMany).not.toHaveBeenCalled();
     });
   });
 });
