@@ -58,6 +58,7 @@ describe('AuditLogsController', () => {
       expect(result.data).toHaveLength(1);
       expect(auditLogsService.findAll).toHaveBeenCalledWith(
         expect.objectContaining({ familyId: 'family-1' }),
+        'user-owner',
       );
     });
 
@@ -71,6 +72,7 @@ describe('AuditLogsController', () => {
       expect(result.data).toHaveLength(1);
       expect(auditLogsService.findAll).toHaveBeenCalledWith(
         expect.objectContaining({ familyId: 'family-1' }),
+        'user-admin',
       );
     });
 
@@ -97,6 +99,7 @@ describe('AuditLogsController', () => {
 
       expect(auditLogsService.findAll).toHaveBeenCalledWith(
         expect.objectContaining({ userId: 'user-normal' }),
+        'user-normal',
       );
     });
   });

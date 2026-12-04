@@ -92,15 +92,21 @@ describe('AuditLogsService', () => {
   });
 
   describe('findAll', () => {
-    it('deve retornar lista paginada de logs com metadados', async () => {
+    it('deve retornar lista paginada de logs com metadados aplicando minimização LGPD na visão familiar', async () => {
       const result = await service.findAll({
         page: 1,
         limit: 10,
         familyId: 'family-uuid-1',
-      });
+      }, 'other-admin-id');
 
       expect(result).toEqual({
-        data: [mockAuditLog],
+        data: [
+          {
+            ...mockAuditLog,
+            ipAddress: null,
+            userAgent: null,
+          },
+        ],
         meta: {
           total: 1,
           page: 1,
@@ -116,8 +122,32 @@ describe('AuditLogsService', () => {
           take: 10,
           skip: 0,
           orderBy: { createdAt: 'desc' },
+          include: {
+            user: {
+              select: { id: true, name: true },
+            },
+          },
         }),
       );
+    });
+
+    it('deve proteger payload isPrivate de outros membros na visão familiar', async () => {
+      prisma.auditLog.findMany.mockResolvedValueOnce([
+        {
+          ...mockAuditLog,
+          userId: 'member-1',
+          newData: { isPrivate: true, description: 'Compra privada', amount: 200 },
+        },
+      ]);
+
+      const result = await service.findAll(
+        { familyId: 'family-uuid-1' },
+        'admin-2',
+      );
+
+      expect(result.data[0].ipAddress).toBeNull();
+      expect(result.data[0].userAgent).toBeNull();
+      expect(result.data[0].newData).toEqual({ isPrivate: true, description: '[PRIVATE]' });
     });
 
     it('deve aplicar filtros de período, entidade e ação', async () => {

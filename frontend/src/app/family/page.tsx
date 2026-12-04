@@ -1,10 +1,10 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import AppShell from '../../components/layout/AppShell';
 import { useAuth } from '../../context/AuthContext';
 import { apiRequest } from '../../lib/api';
-import { formatDate } from '../../lib/formatters';
+import { formatDate, formatDateTime } from '../../lib/formatters';
 import {
   Users,
   Plus,
@@ -19,6 +19,9 @@ import {
   Check,
   LogOut,
   ArrowRightLeft,
+  History,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react';
 import { Modal } from '../../components/ui/Modal';
 
@@ -61,6 +64,27 @@ export default function FamilyPage() {
 
   const [submitting, setSubmitting] = useState(false);
 
+  // Registro de atividades do grupo (OWNER / ADMIN)
+  const [familyAuditLogs, setFamilyAuditLogs] = useState<any[]>([]);
+  const [auditPage, setAuditPage] = useState(1);
+  const [auditTotalPages, setAuditTotalPages] = useState(1);
+  const [auditLoading, setAuditLoading] = useState(false);
+
+  const loadFamilyAuditLogs = useCallback(async (familyId: string, page: number) => {
+    setAuditLoading(true);
+    try {
+      const res = await apiRequest<{ data: any[]; meta: { totalPages: number } }>('/audit-logs', {
+        params: { familyId, page, limit: 10 },
+      });
+      setFamilyAuditLogs(res?.data || []);
+      setAuditTotalPages(res?.meta?.totalPages || 1);
+    } catch (_) {
+      setFamilyAuditLogs([]);
+    } finally {
+      setAuditLoading(false);
+    }
+  }, []);
+
   const loadData = async () => {
     setLoading(true);
     try {
@@ -84,13 +108,17 @@ export default function FamilyPage() {
         if (familyData?.role === 'OWNER' || familyData?.role === 'ADMIN') {
           const outgoing = await apiRequest(`/families/${activeFamId}/invitations`).catch(() => []);
           setSentInvitations(outgoing || []);
+          setAuditPage(1);
+          loadFamilyAuditLogs(activeFamId, 1);
         } else {
           setSentInvitations([]);
+          setFamilyAuditLogs([]);
         }
       } else {
         setCurrentFamily(null);
         setPeople([]);
         setSentInvitations([]);
+        setFamilyAuditLogs([]);
       }
     } catch (err) {
       console.error('Error loading family data:', err);
@@ -104,6 +132,16 @@ export default function FamilyPage() {
       loadData();
     }
   }, [user, selectedFamilyId]);
+
+  useEffect(() => {
+    if (
+      currentFamily?.id &&
+      (currentFamily.role === 'OWNER' || currentFamily.role === 'ADMIN') &&
+      auditPage > 1
+    ) {
+      loadFamilyAuditLogs(currentFamily.id, auditPage);
+    }
+  }, [auditPage, currentFamily?.id, currentFamily?.role, loadFamilyAuditLogs]);
 
   const handleCreateFamily = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -628,6 +666,95 @@ export default function FamilyPage() {
                     </div>
                   ))}
                 </div>
+              </div>
+            )}
+
+            {/* Family Activity Log (OWNER / ADMIN - LGPD Minimized) */}
+            {(activeRole === 'OWNER' || activeRole === 'ADMIN') && (
+              <div className="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 sm:p-6 shadow-xl space-y-4">
+                <div className="flex items-start gap-2.5">
+                  <History className="h-5 w-5 text-emerald-400 shrink-0 mt-0.5" />
+                  <div>
+                    <h3 className="text-sm sm:text-base font-bold text-white">
+                      Registro de Atividades do Grupo
+                    </h3>
+                    <p className="text-xs text-slate-400 mt-0.5">
+                      Visível apenas para Proprietário e Administradores. Endereços IP e detalhes de lançamentos
+                      privados são ocultados para proteção da privacidade dos integrantes (LGPD).
+                    </p>
+                  </div>
+                </div>
+
+                {auditLoading ? (
+                  <div className="py-6 text-center text-xs text-slate-500">Carregando atividades do grupo...</div>
+                ) : familyAuditLogs.length === 0 ? (
+                  <div className="py-6 text-center text-xs text-slate-500">
+                    Nenhuma ação registrada para este grupo familiar até o momento.
+                  </div>
+                ) : (
+                  <>
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left text-xs">
+                        <thead>
+                          <tr className="border-b border-slate-800 text-slate-400 uppercase tracking-wider text-[11px]">
+                            <th className="py-2.5 pr-4">Data / Hora</th>
+                            <th className="py-2.5 pr-4">Integrante</th>
+                            <th className="py-2.5 pr-4">Ação</th>
+                            <th className="py-2.5 pr-4">Recurso</th>
+                            <th className="py-2.5">Status</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-800/70">
+                          {familyAuditLogs.map((log: any) => (
+                            <tr key={log.id} className="text-slate-300">
+                              <td className="py-2.5 pr-4 whitespace-nowrap">{formatDateTime(log.createdAt)}</td>
+                              <td className="py-2.5 pr-4 font-medium text-white">
+                                {log.user?.name || 'Usuário excluído'}
+                              </td>
+                              <td className="py-2.5 pr-4 font-mono text-emerald-400">{log.action}</td>
+                              <td className="py-2.5 pr-4 font-mono truncate max-w-[220px]">
+                                {log.method} {log.endpoint}
+                              </td>
+                              <td className="py-2.5">{log.statusCode ?? '-'}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+
+                    <div className="flex items-center justify-between pt-1 text-xs text-slate-400">
+                      <span>
+                        Página {auditPage} de {auditTotalPages}
+                      </span>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          disabled={auditPage <= 1}
+                          onClick={() => {
+                            const prev = Math.max(1, auditPage - 1);
+                            setAuditPage(prev);
+                            if (prev === 1 && currentFamily?.id) {
+                              loadFamilyAuditLogs(currentFamily.id, 1);
+                            }
+                          }}
+                          className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-40"
+                          aria-label="Página anterior"
+                        >
+                          <ChevronLeft className="h-4 w-4" />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={auditPage >= auditTotalPages}
+                          onClick={() => setAuditPage((p) => Math.min(auditTotalPages, p + 1))}
+                          className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-40"
+                          aria-label="Próxima página"
+                        >
+                          <ChevronRight className="h-4 w-4" />
+                        </button>
+                      </div>
+                    </div>
+                  </>
+                )}
               </div>
             )}
           </div>

@@ -52,6 +52,9 @@ export class AuditLogInterceptor implements NestInterceptor {
     const sanitizedBody = sanitizePayload(request.body, {
       redactPersonalFields: isPersonalEndpoint,
     });
+    if (sanitizedBody && typeof sanitizedBody === 'object' && sanitizedBody.isPrivate === true) {
+      sanitizedBody.description = '[PRIVATE]';
+    }
 
     return next.handle().pipe(
       tap(() => {

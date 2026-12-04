@@ -44,8 +44,9 @@ export class AuditLogsService {
 
   /**
    * Consulta registros de auditoria com paginação e filtros opcionais.
+   * Quando filtrado por familyId, aplica minimização LGPD (omite IP/User-Agent e protege lançamentos isPrivate).
    */
-  async findAll(query: FindAuditLogsDto) {
+  async findAll(query: FindAuditLogsDto, requesterId?: string) {
     const page = Number(query.page) || 1;
     const limit = Number(query.limit) || 20;
     const skip = (page - 1) * limit;
@@ -81,15 +82,24 @@ export class AuditLogsService {
       }
     }
 
-    const [total, data] = await Promise.all([
+    const [total, rawData] = await Promise.all([
       this.prisma.auditLog.count({ where }),
       this.prisma.auditLog.findMany({
         where,
         skip,
         take: limit,
         orderBy: { createdAt: 'desc' },
+        include: {
+          user: {
+            select: { id: true, name: true },
+          },
+        },
       }),
     ]);
+
+    const data = query.familyId
+      ? rawData.map((log) => this.sanitizeForFamilyView(log, requesterId))
+      : rawData;
 
     const totalPages = Math.ceil(total / limit) || 1;
 
@@ -101,6 +111,32 @@ export class AuditLogsService {
         limit,
         totalPages,
       },
+    };
+  }
+
+  private sanitizeForFamilyView<
+    T extends {
+      userId: string | null;
+      ipAddress?: string | null;
+      userAgent?: string | null;
+      oldData?: any;
+      newData?: any;
+    },
+  >(log: T, requesterId?: string): T {
+    const isOtherUser = log.userId !== requesterId;
+    const sanitizePrivateJson = (payload: any) => {
+      if (payload && typeof payload === 'object' && payload.isPrivate === true && isOtherUser) {
+        return { isPrivate: true, description: '[PRIVATE]' };
+      }
+      return payload;
+    };
+
+    return {
+      ...log,
+      ipAddress: null,
+      userAgent: null,
+      oldData: sanitizePrivateJson(log.oldData),
+      newData: sanitizePrivateJson(log.newData),
     };
   }
 

@@ -39,7 +39,7 @@ export class AuditLogsController {
       query.userId = userId;
     }
 
-    return this.auditLogsService.findAll(query);
+    return this.auditLogsService.findAll(query, userId);
   }
 
   @Get(':id')

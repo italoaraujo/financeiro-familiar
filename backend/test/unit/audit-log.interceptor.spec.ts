@@ -266,4 +266,31 @@ describe('AuditLogInterceptor', () => {
       },
     });
   });
+
+  it('deve redigir description para [PRIVATE] quando isPrivate for true', (done) => {
+    const context = createMockContext('POST', '/transactions', {
+      description: 'Presente surpresa',
+      isPrivate: true,
+      amount: 250,
+    });
+
+    const next: CallHandler = {
+      handle: () => of({ id: 'tx-2' }),
+    };
+
+    interceptor.intercept(context, next).subscribe({
+      next: () => {
+        expect(auditLogsService.createLog).toHaveBeenCalledWith(
+          expect.objectContaining({
+            newData: {
+              description: '[PRIVATE]',
+              isPrivate: true,
+              amount: 250,
+            },
+          }),
+        );
+        done();
+      },
+    });
+  });
 });

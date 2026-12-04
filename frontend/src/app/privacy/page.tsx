@@ -124,8 +124,10 @@ export default function PrivacyPolicyPage() {
             <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
               O ingresso de qualquer usuário em um grupo familiar exige <strong>aceite explícito de convite</strong>.
               Lançamentos marcados como privados (`isPrivate`) ocultam descrição, categoria e notas dos demais
-              integrantes. Caso cadastre familiares ou dependentes sem login (Art. 14 da LGPD), informe apenas o
-              nome ou apelido estritamente necessário para rateio de despesas.
+              integrantes. Proprietários e Administradores do grupo podem consultar o registro de atividades do
+              grupo para segurança e prestação de contas, sem exposição de endereços IP ou conteúdo de lançamentos
+              privados de outros membros. Caso cadastre familiares ou dependentes sem login (Art. 14 da LGPD),
+              informe apenas o nome ou apelido estritamente necessário para rateio de despesas.
             </p>
           </section>
 
