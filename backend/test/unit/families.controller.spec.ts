@@ -88,8 +88,9 @@ describe('FamiliesController (LGPD Routes)', () => {
     expect(familiesService.transferOwnership).toHaveBeenCalledWith('owner-1', 'fam-1', 'member-2');
     expect(transfer.message).toContain('Titularidade');
 
-    const deleted = await controller.deleteFamily('owner-1', 'fam-1');
-    expect(familiesService.deleteFamily).toHaveBeenCalledWith('owner-1', 'fam-1');
+    const deleteDto = { password: 'OwnerPass@123', confirmationText: 'EXCLUIR' };
+    const deleted = await controller.deleteFamily('owner-1', 'fam-1', deleteDto);
+    expect(familiesService.deleteFamily).toHaveBeenCalledWith('owner-1', 'fam-1', deleteDto);
     expect(deleted.message).toContain('excluído');
   });
 });

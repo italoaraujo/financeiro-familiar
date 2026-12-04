@@ -41,6 +41,11 @@ export default function FamilyPage() {
   const [isPersonModalOpen, setIsPersonModalOpen] = useState(false);
   const [isTransferModalOpen, setIsTransferModalOpen] = useState(false);
   const [newOwnerUserId, setNewOwnerUserId] = useState('');
+  const [isDeleteFamilyModalOpen, setIsDeleteFamilyModalOpen] = useState(false);
+  const [deleteFamilyPassword, setDeleteFamilyPassword] = useState('');
+  const [deleteFamilyConfirmText, setDeleteFamilyConfirmText] = useState('');
+  const [deleteFamilyError, setDeleteFamilyError] = useState('');
+  const [deletingFamily, setDeletingFamily] = useState(false);
 
   // New Family Form
   const [familyName, setFamilyName] = useState('');
@@ -217,21 +222,27 @@ export default function FamilyPage() {
     }
   };
 
-  const handleDeleteFamily = async () => {
-    if (
-      !currentFamily ||
-      !confirm(
-        `Deseja excluir permanentemente o grupo solo "${currentFamily.name}" e todos os seus dados financeiros? Esta ação é irreversível.`,
-      )
-    )
-      return;
+  const handleDeleteFamily = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!currentFamily) return;
+    setDeleteFamilyError('');
+    setDeletingFamily(true);
     try {
-      await apiRequest(`/families/${currentFamily.id}`, { method: 'DELETE' });
+      await apiRequest(`/families/${currentFamily.id}`, {
+        method: 'DELETE',
+        body: JSON.stringify({
+          password: deleteFamilyPassword,
+          confirmationText: deleteFamilyConfirmText.trim(),
+        }),
+      });
+      setIsDeleteFamilyModalOpen(false);
       setSelectedFamilyId(null);
       await refreshUserData();
       loadData();
     } catch (err: any) {
-      alert(err.message || 'Erro ao excluir grupo familiar');
+      setDeleteFamilyError(err.message || 'Erro ao excluir grupo familiar');
+    } finally {
+      setDeletingFamily(false);
     }
   };
 
@@ -453,7 +464,12 @@ export default function FamilyPage() {
                 )}
                 {isOwnerOfCurrent && (currentFamily?.members?.length || 0) <= 1 && (
                   <button
-                    onClick={handleDeleteFamily}
+                    onClick={() => {
+                      setDeleteFamilyError('');
+                      setDeleteFamilyPassword('');
+                      setDeleteFamilyConfirmText('');
+                      setIsDeleteFamilyModalOpen(true);
+                    }}
                     className="inline-flex items-center gap-1.5 text-xs bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/30 px-2.5 py-1 rounded-lg font-semibold transition-colors"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
@@ -835,6 +851,79 @@ export default function FamilyPage() {
               >
                 {submitting ? 'Transferindo...' : 'Confirmar Transferência'}
               </button>
+            </form>
+          </div>
+        </Modal>
+
+        {/* Delete Solo Family Modal */}
+        <Modal isOpen={isDeleteFamilyModalOpen} onClose={() => setIsDeleteFamilyModalOpen(false)}>
+          <div className="bg-slate-900 border border-rose-500/40 rounded-2xl w-full max-w-md p-5 sm:p-6 shadow-2xl relative my-auto">
+            <button
+              onClick={() => setIsDeleteFamilyModalOpen(false)}
+              className="absolute right-3.5 top-3.5 text-slate-400 hover:text-white p-1.5 rounded-lg hover:bg-slate-800 transition-colors"
+              aria-label="Fechar"
+            >
+              <X className="h-5 w-5" />
+            </button>
+
+            <h2 className="text-lg font-bold text-rose-400 mb-2 pr-6">Confirmar Exclusão do Grupo</h2>
+            <p className="text-xs text-slate-300 mb-4 leading-relaxed">
+              Esta ação é <strong>irreversível</strong> e excluirá permanentemente o grupo{' '}
+              <strong className="text-white">{currentFamily?.name}</strong> e todos os seus dados financeiros
+              vinculados. Informe sua senha atual e digite <strong className="text-white">EXCLUIR</strong> em
+              letras maiúsculas para confirmar.
+            </p>
+
+            {deleteFamilyError && (
+              <div className="mb-3 p-3 bg-rose-500/10 border border-rose-500/30 rounded-xl text-xs text-rose-300">
+                {deleteFamilyError}
+              </div>
+            )}
+
+            <form onSubmit={handleDeleteFamily} className="space-y-3.5">
+              <div>
+                <label className="block text-xs font-semibold uppercase text-slate-400 mb-1">
+                  Senha Atual *
+                </label>
+                <input
+                  type="password"
+                  required
+                  value={deleteFamilyPassword}
+                  onChange={(e) => setDeleteFamilyPassword(e.target.value)}
+                  className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2 text-xs sm:text-sm text-white focus:outline-none focus:ring-2 focus:ring-rose-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold uppercase text-slate-400 mb-1">
+                  Digite EXCLUIR para confirmar *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={deleteFamilyConfirmText}
+                  onChange={(e) => setDeleteFamilyConfirmText(e.target.value)}
+                  placeholder="EXCLUIR"
+                  className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2 text-xs sm:text-sm text-white focus:outline-none focus:ring-2 focus:ring-rose-500"
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setIsDeleteFamilyModalOpen(false)}
+                  className="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-300 hover:bg-slate-800"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  disabled={deletingFamily || deleteFamilyConfirmText.trim() !== 'EXCLUIR'}
+                  className="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-rose-600 hover:bg-rose-700 text-white disabled:opacity-50"
+                >
+                  {deletingFamily ? 'Excluindo...' : 'Confirmar Exclusão'}
+                </button>
+              </div>
             </form>
           </div>
         </Modal>

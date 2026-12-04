@@ -5,11 +5,13 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import * as bcrypt from 'bcrypt';
 import { PrismaService } from '../../prisma/prisma.service';
 import { UsersService } from '../users/users.service';
 import { CreateFamilyDto } from './dto/create-family.dto';
 import { AddMemberDto } from './dto/add-member.dto';
 import { CreatePersonDto } from './dto/create-person.dto';
+import { DeleteFamilyDto } from './dto/delete-family.dto';
 import { FamilyInvitationStatus, FamilyMemberRole } from '@prisma/client';
 
 @Injectable()
@@ -409,7 +411,7 @@ export class FamiliesService {
     return { message: 'Titularidade do grupo familiar transferida com sucesso' };
   }
 
-  async deleteFamily(userId: string, familyId: string) {
+  async deleteFamily(userId: string, familyId: string, dto: DeleteFamilyDto) {
     const requester = await this.prisma.familyMember.findUnique({
       where: {
         familyId_userId: { familyId, userId },
@@ -418,6 +420,20 @@ export class FamiliesService {
 
     if (!requester || requester.role !== FamilyMemberRole.OWNER) {
       throw new ForbiddenException('Apenas o proprietário pode excluir o grupo familiar');
+    }
+
+    const ownerUser = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { passwordHash: true, anonymizedAt: true },
+    });
+
+    if (!ownerUser || ownerUser.anonymizedAt) {
+      throw new NotFoundException('Usuário não encontrado');
+    }
+
+    const passwordValid = await bcrypt.compare(dto.password, ownerUser.passwordHash);
+    if (!passwordValid) {
+      throw new BadRequestException('Senha incorreta');
     }
 
     const family = await this.prisma.family.findUnique({

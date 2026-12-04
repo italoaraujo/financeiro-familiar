@@ -16,6 +16,7 @@ import { CreateFamilyDto } from './dto/create-family.dto';
 import { AddMemberDto } from './dto/add-member.dto';
 import { CreatePersonDto } from './dto/create-person.dto';
 import { TransferOwnershipDto } from './dto/transfer-ownership.dto';
+import { DeleteFamilyDto } from './dto/delete-family.dto';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { GetUser } from '../../common/decorators/get-user.decorator';
 
@@ -76,12 +77,14 @@ export class FamiliesController {
   }
 
   @Delete(':id')
+  @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Excluir grupo familiar solo (exclusivo do proprietário)' })
   async deleteFamily(
     @GetUser('id') userId: string,
     @Param('id') familyId: string,
+    @Body() dto: DeleteFamilyDto,
   ) {
-    return this.familiesService.deleteFamily(userId, familyId);
+    return this.familiesService.deleteFamily(userId, familyId, dto);
   }
 
   @Post(':id/invitations')

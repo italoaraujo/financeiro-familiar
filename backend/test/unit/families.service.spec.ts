@@ -1,8 +1,9 @@
 import { Test, TestingModule } from '@nestjs/testing';
+import { ForbiddenException, NotFoundException, BadRequestException, ConflictException } from '@nestjs/common';
+import * as bcrypt from 'bcrypt';
 import { FamiliesService } from '../../src/modules/families/families.service';
 import { PrismaService } from '../../src/prisma/prisma.service';
 import { UsersService } from '../../src/modules/users/users.service';
-import { ForbiddenException, NotFoundException, BadRequestException, ConflictException } from '@nestjs/common';
 import { FamilyInvitationStatus, FamilyMemberRole } from '@prisma/client';
 
 describe('FamiliesService', () => {
@@ -343,22 +344,44 @@ describe('FamiliesService', () => {
       });
     });
 
-    it('should block deleteFamily with ConflictException when other members exist and allow solo OWNER delete', async () => {
+    it('should reject deleteFamily with BadRequestException on wrong password, ConflictException when other members exist, and allow solo OWNER delete', async () => {
+      const passwordHash = await bcrypt.hash('OwnerPass@123', 10);
+
       prisma.familyMember.findUnique.mockResolvedValueOnce({ role: FamilyMemberRole.OWNER });
+      prisma.user.findUnique.mockResolvedValueOnce({ passwordHash, anonymizedAt: null });
+
+      await expect(
+        service.deleteFamily('owner-id', 'family-1', {
+          password: 'WrongPassword@123',
+          confirmationText: 'EXCLUIR',
+        }),
+      ).rejects.toThrow(BadRequestException);
+
+      prisma.familyMember.findUnique.mockResolvedValueOnce({ role: FamilyMemberRole.OWNER });
+      prisma.user.findUnique.mockResolvedValueOnce({ passwordHash, anonymizedAt: null });
       prisma.family.findUnique.mockResolvedValueOnce({
         id: 'family-1',
         members: [{ userId: 'owner-id' }, { userId: 'member-2' }],
       });
 
-      await expect(service.deleteFamily('owner-id', 'family-1')).rejects.toThrow(ConflictException);
+      await expect(
+        service.deleteFamily('owner-id', 'family-1', {
+          password: 'OwnerPass@123',
+          confirmationText: 'EXCLUIR',
+        }),
+      ).rejects.toThrow(ConflictException);
 
       prisma.familyMember.findUnique.mockResolvedValueOnce({ role: FamilyMemberRole.OWNER });
+      prisma.user.findUnique.mockResolvedValueOnce({ passwordHash, anonymizedAt: null });
       prisma.family.findUnique.mockResolvedValueOnce({
         id: 'family-1',
         members: [{ userId: 'owner-id' }],
       });
 
-      const deleted = await service.deleteFamily('owner-id', 'family-1');
+      const deleted = await service.deleteFamily('owner-id', 'family-1', {
+        password: 'OwnerPass@123',
+        confirmationText: 'EXCLUIR',
+      });
       expect(deleted.message).toContain('excluído');
       expect(prisma.transaction.deleteMany).toHaveBeenCalledWith({ where: { familyId: 'family-1' } });
       expect(prisma.family.delete).toHaveBeenCalledWith({ where: { id: 'family-1' } });
