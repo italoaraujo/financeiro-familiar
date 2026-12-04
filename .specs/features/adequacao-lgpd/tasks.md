@@ -139,11 +139,11 @@ T11 → T12 → T13 → T14
 
 **Done when**:
 
-- [ ] `maskEmail` mascara e-mails (`j***@domain`), `notes` vira `[REDACTED_NOTE]` e `currentPassword`/`newPassword`/`confirmPassword` viram `[REDACTED]`
-- [ ] `AuditLogInterceptor` passa `{ redactPersonalFields: true }` para `/auth/*` e `/users/*` preservando nomes financeiros em `/accounts`
-- [ ] Testes atualizados em `sanitizer.util.spec.ts` e `audit-log.interceptor.spec.ts`
-- [ ] Gate check passes: `cd backend && npm test`
-- [ ] Test count: 452+ tests pass
+- [x] `maskEmail` mascara e-mails (`j***@domain`), `notes` vira `[REDACTED_NOTE]` e `currentPassword`/`newPassword`/`confirmPassword` viram `[REDACTED]`
+- [x] `AuditLogInterceptor` passa `{ redactPersonalFields: true }` para `/auth/*` e `/users/*` preservando nomes financeiros em `/accounts`
+- [x] Testes atualizados em `sanitizer.util.spec.ts` e `audit-log.interceptor.spec.ts`
+- [x] Gate check passes: `cd backend && npm test`
+- [x] Test count: 453+ tests pass
 
 **Tests**: unit
 **Gate**: quick

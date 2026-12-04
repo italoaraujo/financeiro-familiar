@@ -47,7 +47,11 @@ export class AuditLogInterceptor implements NestInterceptor {
 
     const action = this.resolveAction(method, url);
     const { entityName, entityId } = this.resolveEntity(url, request.params);
-    const sanitizedBody = sanitizePayload(request.body);
+    const cleanPath = url.split('?')[0];
+    const isPersonalEndpoint = /^\/?(auth|users)(\/|$)/i.test(cleanPath);
+    const sanitizedBody = sanitizePayload(request.body, {
+      redactPersonalFields: isPersonalEndpoint,
+    });
 
     return next.handle().pipe(
       tap(() => {

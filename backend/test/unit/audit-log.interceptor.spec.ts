@@ -210,4 +210,60 @@ describe('AuditLogInterceptor', () => {
       },
     });
   });
+
+  it('deve redigir name, avatarUrl e mascarar email em endpoints /auth e /users', (done) => {
+    const context = createMockContext('POST', '/auth/register', {
+      name: 'Maria Silva',
+      email: 'maria@example.com',
+      avatarUrl: 'https://cdn.example.com/a.png',
+      password: 'StrongPassword@123',
+    });
+
+    const next: CallHandler = {
+      handle: () => of({ id: 'user-1' }),
+    };
+
+    interceptor.intercept(context, next).subscribe({
+      next: () => {
+        expect(auditLogsService.createLog).toHaveBeenCalledWith(
+          expect.objectContaining({
+            newData: {
+              name: '[REDACTED_PII]',
+              email: 'm***@example.com',
+              avatarUrl: '[REDACTED_PII]',
+              password: '[REDACTED]',
+            },
+          }),
+        );
+        done();
+      },
+    });
+  });
+
+  it('deve redigir notes em /transactions preservando descrição financeira', (done) => {
+    const context = createMockContext('POST', '/transactions', {
+      description: 'Farmácia',
+      notes: 'Receita médica privada',
+      amount: 90,
+    });
+
+    const next: CallHandler = {
+      handle: () => of({ id: 'tx-1' }),
+    };
+
+    interceptor.intercept(context, next).subscribe({
+      next: () => {
+        expect(auditLogsService.createLog).toHaveBeenCalledWith(
+          expect.objectContaining({
+            newData: {
+              description: 'Farmácia',
+              notes: '[REDACTED_NOTE]',
+              amount: 90,
+            },
+          }),
+        );
+        done();
+      },
+    });
+  });
 });
