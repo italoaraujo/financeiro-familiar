@@ -3,7 +3,6 @@ import {
   BadRequestException,
   ConflictException,
   NotFoundException,
-  UnauthorizedException,
 } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
 import { Prisma } from '@prisma/client';
@@ -168,7 +167,7 @@ describe('UsersService (LGPD Rights)', () => {
           email: 'novo@email.com',
           currentPassword: 'WrongPassword@123',
         }),
-      ).rejects.toThrow(UnauthorizedException);
+      ).rejects.toThrow(BadRequestException);
     });
 
     it('deve lançar ConflictException quando novo e-mail já pertence a outro usuário', async () => {
@@ -224,7 +223,7 @@ describe('UsersService (LGPD Rights)', () => {
       });
     });
 
-    it('deve rejeitar com UnauthorizedException se currentPassword estiver incorreta', async () => {
+    it('deve rejeitar com BadRequestException se currentPassword estiver incorreta', async () => {
       prisma.user.findUnique.mockResolvedValue({ ...baseUser, passwordHash });
 
       await expect(
@@ -232,7 +231,7 @@ describe('UsersService (LGPD Rights)', () => {
           currentPassword: 'WrongPass@123',
           newPassword: 'UltraStrong!Password99',
         }),
-      ).rejects.toThrow(UnauthorizedException);
+      ).rejects.toThrow(BadRequestException);
     });
 
     it('deve rejeitar se newPassword for igual ao nome ou e-mail do usuário ou igual à atual', async () => {
@@ -302,7 +301,7 @@ describe('UsersService (LGPD Rights)', () => {
       expect(prisma.user.update).not.toHaveBeenCalled();
     });
 
-    it('deve rejeitar com UnauthorizedException quando a senha informada for inválida', async () => {
+    it('deve rejeitar com BadRequestException quando a senha informada for inválida', async () => {
       prisma.user.findUnique.mockResolvedValue({ ...baseUser, passwordHash });
 
       await expect(
@@ -310,7 +309,7 @@ describe('UsersService (LGPD Rights)', () => {
           password: 'WrongPassword@123',
           confirmationText: 'EXCLUIR',
         }),
-      ).rejects.toThrow(UnauthorizedException);
+      ).rejects.toThrow(BadRequestException);
     });
 
     it('deve excluir dados pessoais e famílias solo, sanitizar privadas compartilhadas e anonimizar Person, AuditLog e User', async () => {

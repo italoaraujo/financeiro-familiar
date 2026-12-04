@@ -3,7 +3,6 @@ import {
   ConflictException,
   Injectable,
   NotFoundException,
-  UnauthorizedException,
 } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
 import * as crypto from 'crypto';
@@ -76,7 +75,7 @@ export class UsersService {
 
       const passwordValid = await bcrypt.compare(dto.currentPassword, user.passwordHash);
       if (!passwordValid) {
-        throw new UnauthorizedException('Senha atual incorreta');
+        throw new BadRequestException('Senha atual incorreta');
       }
 
       const existing = await this.prisma.user.findUnique({
@@ -131,7 +130,7 @@ export class UsersService {
 
     const currentMatches = await bcrypt.compare(dto.currentPassword, user.passwordHash);
     if (!currentMatches) {
-      throw new UnauthorizedException('Senha atual incorreta');
+      throw new BadRequestException('Senha atual incorreta');
     }
 
     if (dto.newPassword === dto.currentPassword) {
@@ -234,7 +233,7 @@ export class UsersService {
 
     const passwordValid = await bcrypt.compare(dto.password, user.passwordHash);
     if (!passwordValid) {
-      throw new UnauthorizedException('Senha incorreta');
+      throw new BadRequestException('Senha incorreta');
     }
 
     await this.prisma.$transaction(async (tx) => {
