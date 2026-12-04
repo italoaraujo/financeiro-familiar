@@ -1,4 +1,6 @@
 import {
+  ArrayMaxSize,
+  ArrayMinSize,
   IsArray,
   IsBoolean,
   IsDateString,
@@ -13,9 +15,12 @@ import {
   Max,
   MaxLength,
   Min,
+  ValidateNested,
 } from 'class-validator';
+import { Type } from 'class-transformer';
 import { ApiProperty } from '@nestjs/swagger';
-import { TransactionStatus, TransactionType } from '@prisma/client';
+import { SplitMode, TransactionStatus, TransactionType } from '@prisma/client';
+import { TransactionSplitItemDto } from './transaction-split.dto';
 
 export class CreateTransactionDto {
   @ApiProperty({ enum: TransactionType, example: TransactionType.EXPENSE })
@@ -97,6 +102,24 @@ export class CreateTransactionDto {
   @IsUUID('4', { message: 'ID da pessoa inválido' })
   @IsOptional()
   personId?: string;
+
+  @ApiProperty({ enum: SplitMode, required: false, description: 'Modo de divisão entre pessoas' })
+  @IsEnum(SplitMode, { message: 'Modo de rateio inválido' })
+  @IsOptional()
+  splitMode?: SplitMode;
+
+  @ApiProperty({
+    required: false,
+    type: [TransactionSplitItemDto],
+    description: 'Lista de participantes e valores/percentuais do rateio',
+  })
+  @IsOptional()
+  @IsArray({ message: 'Rateio deve ser uma lista de participantes' })
+  @ArrayMinSize(2, { message: 'O rateio deve conter no mínimo 2 pessoas' })
+  @ArrayMaxSize(50, { message: 'O rateio deve conter no máximo 50 pessoas' })
+  @ValidateNested({ each: true })
+  @Type(() => TransactionSplitItemDto)
+  splits?: TransactionSplitItemDto[];
 
   @ApiProperty({ required: false, type: [String], description: 'Tags para categorização transversal' })
   @IsArray({ message: 'Tags deve ser uma lista de textos' })

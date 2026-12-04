@@ -197,6 +197,91 @@ describe('ReportsService', () => {
       expect(csv).toContain("'-1000 desconto");
       expect(csv).toContain("'=malicious_tag");
     });
+
+    it('should include "Pessoas / Rateio" column for split, single-person, and unassigned transactions with sanitization (SPLIT-08)', async () => {
+      prisma.familyMember.findUnique.mockResolvedValueOnce({ role: 'MEMBER' });
+      prisma.transaction.findMany.mockResolvedValueOnce([
+        {
+          id: 'tx-split',
+          transactionDate: new Date('2026-09-01'),
+          type: 'EXPENSE',
+          description: 'Jantar',
+          category: { name: 'Alimentação' },
+          account: { name: 'Nubank' },
+          creditCard: null,
+          amount: new Prisma.Decimal(100),
+          status: 'COMPLETED',
+          user: { name: 'Titular' },
+          notes: '',
+          isPrivate: false,
+          tags: [],
+          person: null,
+          splits: [
+            {
+              personId: 'p-1',
+              amount: new Prisma.Decimal('60.00'),
+              person: { name: 'Ana' },
+            },
+            {
+              personId: 'p-2',
+              amount: new Prisma.Decimal('40.00'),
+              person: { name: 'João' },
+            },
+          ],
+        },
+        {
+          id: 'tx-single-formula',
+          transactionDate: new Date('2026-09-02'),
+          type: 'EXPENSE',
+          description: 'Lanche',
+          category: { name: 'Alimentação' },
+          account: { name: 'Nubank' },
+          creditCard: null,
+          amount: new Prisma.Decimal(25),
+          status: 'COMPLETED',
+          user: { name: 'Titular' },
+          notes: '',
+          isPrivate: false,
+          tags: [],
+          person: { name: '=Pedro' },
+          splits: [],
+        },
+        {
+          id: 'tx-unassigned',
+          transactionDate: new Date('2026-09-03'),
+          type: 'EXPENSE',
+          description: 'Mercado',
+          category: { name: 'Alimentação' },
+          account: { name: 'Nubank' },
+          creditCard: null,
+          amount: new Prisma.Decimal(50),
+          status: 'COMPLETED',
+          user: { name: 'Titular' },
+          notes: '',
+          isPrivate: false,
+          tags: [],
+          person: null,
+          splits: [],
+        },
+      ]);
+
+      const csv = await service.exportCsv('user-1', 'fam-1');
+      expect(csv).toContain('"Pessoas / Rateio"');
+      expect(csv).toContain('"Ana (R$ 60.00); João (R$ 40.00)"');
+      expect(csv).toContain('"\'=Pedro"');
+      expect(csv).toContain('"tx-unassigned","2026-09-03","EXPENSE","Mercado","Alimentação","","Nubank","",50,"COMPLETED","Titular",""');
+      expect(prisma.transaction.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          include: expect.objectContaining({
+            person: true,
+            splits: {
+              include: { person: true },
+              orderBy: { createdAt: 'asc' },
+            },
+          }),
+        }),
+      );
+    });
   });
 
   describe('getExpensesByTag', () => {

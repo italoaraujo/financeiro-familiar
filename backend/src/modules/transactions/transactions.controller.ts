@@ -66,7 +66,9 @@ export class TransactionsController {
   }
 
   @Put(':id')
-  @ApiOperation({ summary: 'Atualizar exclusivamente a descrição e as tags de um lançamento' })
+  @ApiOperation({
+    summary: 'Atualizar descrição, tags, pessoa ou rateio de um lançamento',
+  })
   @ApiResponse({ status: 200, description: 'Lançamento atualizado com sucesso' })
   async update(
     @GetUser('id') userId: string,

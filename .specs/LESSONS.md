@@ -20,6 +20,12 @@ Seen once or not yet corroborated. Tracked, not trusted.
 - evidence: backend/test/unit/transactions.service.spec.ts:1683-1695 (Mutant 2) (transactions)
 - last seen: 2026-11-18T01:39:23Z
 
+### L-002 - Assert every formatted output variant including empty fallback cells in unit tests rather than only adding them to mock fixtures
+- signal: `ac_gap` · recurrence: 1 feature(s) · scope: `reports,testing` · harmful: 0
+- features: divisao-compras-pessoas
+- evidence: backend/test/unit/reports.service.spec.ts:269-271 (reports,testing)
+- last seen: 2026-12-03T20:11:15Z
+
 ## Quarantined (failed when applied - ignore)
 
 A confirmed lesson that recurred alongside failure. Kept for the maintainer to review.

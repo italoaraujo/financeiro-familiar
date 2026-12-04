@@ -17,11 +17,18 @@ import {
   GoalStatus,
   InvoiceStatus,
   Prisma,
+  SplitMode,
   TransactionStatus,
   TransactionType,
   FamilyMemberRole,
 } from '@prisma/client';
 import { randomUUID } from 'crypto';
+import {
+  allocateSplitsAcrossInstallments,
+  CalculatedSplit,
+  calculateSplits,
+  scaleSplitsToAmount,
+} from './utils/split-calculator.util';
 
 process.env.TZ = process.env.TZ || 'America/Sao_Paulo';
 
@@ -38,16 +45,43 @@ export class TransactionsService {
       await this.verifyFamilyAccess(userId, dto.familyId, true);
     }
 
+    const hasSplitsPayload = dto.splits !== undefined || dto.splitMode !== undefined;
+    if (dto.personId && hasSplitsPayload) {
+      throw new BadRequestException('Informe personId ou splitMode/splits, nunca ambos');
+    }
+    if (hasSplitsPayload && (!dto.splitMode || !dto.splits)) {
+      throw new BadRequestException('splitMode e splits devem ser informados juntos');
+    }
+
     if (dto.personId) {
       const person = await this.prisma.person.findUnique({
         where: { id: dto.personId },
       });
-      if (!person) {
+      if (!person || person.deletedAt) {
         throw new NotFoundException('Pessoa informada não encontrada');
       }
       if (dto.familyId && person.familyId !== dto.familyId) {
         throw new ForbiddenException('A pessoa selecionada não pertence a este grupo familiar');
       }
+    }
+
+    const totalAmount = new Prisma.Decimal(dto.amount);
+    let calculatedSplits: CalculatedSplit[] | null = null;
+    if (dto.splits && dto.splitMode) {
+      if (!dto.familyId) {
+        throw new BadRequestException(
+          'Divisão entre pessoas só é permitida em lançamentos familiares',
+        );
+      }
+      if (dto.type !== TransactionType.EXPENSE) {
+        throw new BadRequestException('Divisão entre pessoas só é permitida para despesas');
+      }
+      calculatedSplits = calculateSplits(totalAmount, dto.splitMode, dto.splits);
+      await this.validateFamilyPeople(
+        this.prisma,
+        dto.familyId,
+        calculatedSplits.map((s) => s.personId),
+      );
     }
 
     if (dto.categoryId) {
@@ -80,7 +114,6 @@ export class TransactionsService {
       throw new BadRequestException('É necessário informar uma conta bancária ou um cartão de crédito');
     }
 
-    const totalAmount = new Prisma.Decimal(dto.amount);
     const totalInstallments = dto.totalInstallments || 1;
     if (totalInstallments > 72) {
       throw new BadRequestException('O parcelamento máximo permitido é de 72 vezes');
@@ -156,8 +189,15 @@ export class TransactionsService {
       if (isInstallment) {
         const installmentGroupId = randomUUID();
         const baseInstallmentValue = totalAmount.dividedBy(totalInstallments).toDecimalPlaces(2, Prisma.Decimal.ROUND_DOWN);
-        let accumulated = baseInstallmentValue.times(totalInstallments - 1);
+        const accumulated = baseInstallmentValue.times(totalInstallments - 1);
         const lastInstallmentValue = totalAmount.minus(accumulated);
+
+        const installmentAmounts = Array.from({ length: totalInstallments }, (_, idx) =>
+          idx === totalInstallments - 1 ? lastInstallmentValue : baseInstallmentValue,
+        );
+        const perInstallmentSplits = calculatedSplits
+          ? allocateSplitsAcrossInstallments(installmentAmounts, calculatedSplits)
+          : null;
 
         const createdTransactions = [];
 
@@ -208,13 +248,14 @@ export class TransactionsService {
             }
           }
 
-          const instAmount = i === totalInstallments ? lastInstallmentValue : baseInstallmentValue;
+          const instAmount = installmentAmounts[i - 1];
 
           const transaction = await tx.transaction.create({
             data: {
               userId,
               familyId: dto.familyId || null,
-              personId: dto.personId || null,
+              personId: calculatedSplits ? null : (dto.personId || null),
+              splitMode: calculatedSplits ? dto.splitMode : null,
               creditCardId: dto.creditCardId,
               invoiceId: invoice.id,
               categoryId: dto.categoryId,
@@ -237,6 +278,10 @@ export class TransactionsService {
             data: { totalAmount: { increment: instAmount } },
           });
 
+          if (perInstallmentSplits) {
+            await this.persistTransactionSplits(tx, transaction.id, perInstallmentSplits[i - 1]);
+          }
+
           await linkTags(transaction.id);
 
           createdTransactions.push(transaction);
@@ -256,7 +301,8 @@ export class TransactionsService {
           data: {
             userId,
             familyId: dto.familyId || null,
-            personId: dto.personId || null,
+            personId: calculatedSplits ? null : (dto.personId || null),
+            splitMode: calculatedSplits ? dto.splitMode : null,
             creditCardId: dto.creditCardId,
             invoiceId: invoice.id,
             categoryId: dto.categoryId,
@@ -275,6 +321,10 @@ export class TransactionsService {
           where: { id: invoice.id },
           data: { totalAmount: { increment: totalAmount } },
         });
+
+        if (calculatedSplits) {
+          await this.persistTransactionSplits(tx, transaction.id, calculatedSplits);
+        }
 
         await linkTags(transaction.id);
 
@@ -300,7 +350,8 @@ export class TransactionsService {
         data: {
           userId,
           familyId: dto.familyId || null,
-          personId: dto.personId || null,
+          personId: calculatedSplits ? null : (dto.personId || null),
+          splitMode: calculatedSplits ? dto.splitMode : null,
           accountId: dto.accountId,
           categoryId: dto.categoryId,
           type: dto.type,
@@ -325,6 +376,10 @@ export class TransactionsService {
             },
           },
         });
+      }
+
+      if (calculatedSplits) {
+        await this.persistTransactionSplits(tx, transaction.id, calculatedSplits);
       }
 
       await linkTags(transaction.id);
@@ -449,7 +504,12 @@ export class TransactionsService {
     if (filter.accountId) where.accountId = filter.accountId;
     if (filter.creditCardId) where.creditCardId = filter.creditCardId;
     if (filter.categoryId) where.categoryId = filter.categoryId;
-    if (filter.personId) where.personId = filter.personId;
+    if (filter.personId) {
+      where.OR = [
+        { personId: filter.personId },
+        { splits: { some: { personId: filter.personId } } },
+      ];
+    }
     if (filter.type) where.type = filter.type;
     if (filter.status) where.status = filter.status;
 
@@ -483,6 +543,14 @@ export class TransactionsService {
           person: {
             select: { id: true, name: true, color: true, avatarUrl: true },
           },
+          splits: {
+            include: {
+              person: {
+                select: { id: true, name: true, color: true, avatarUrl: true },
+              },
+            },
+            orderBy: { createdAt: 'asc' },
+          },
           user: {
             select: { id: true, name: true, email: true },
           },
@@ -502,6 +570,17 @@ export class TransactionsService {
     // Se isPrivate = true e usuário não é o autor, omite descrição e detalhes
     const sanitized = transactions.map((tx: any) => {
       const flatTags = tx.tags ? tx.tags.map((tt: any) => tt.tag) : [];
+      const normalizedSplits = this.normalizeSplits(tx.splits);
+      const personShareExtra = filter.personId
+        ? {
+            personShareAmount: this.resolvePersonShareAmount(
+              tx,
+              normalizedSplits,
+              filter.personId,
+            ),
+          }
+        : {};
+
       if (tx.isPrivate && tx.userId !== userId) {
         return {
           ...tx,
@@ -509,13 +588,70 @@ export class TransactionsService {
           notes: null,
           category: { ...tx.category, name: 'Privado' },
           tags: [],
+          splits: normalizedSplits,
+          ...personShareExtra,
         };
       }
       return {
         ...tx,
         tags: flatTags,
+        splits: normalizedSplits,
+        ...personShareExtra,
       };
     });
+
+    let filteredPersonSummary:
+      | {
+          personId: string;
+          totalExpense: number;
+          totalIncome: number;
+          totalShare: number;
+          transactionCount: number;
+        }
+      | undefined;
+
+    if (filter.personId) {
+      const allMatching = await this.prisma.transaction.findMany({
+        where,
+        select: {
+          type: true,
+          amount: true,
+          personId: true,
+          splits: {
+            where: { personId: filter.personId },
+            select: { amount: true },
+          },
+        },
+      });
+
+      let totalExpense = new Prisma.Decimal(0);
+      let totalIncome = new Prisma.Decimal(0);
+      let totalShare = new Prisma.Decimal(0);
+
+      for (const item of allMatching as any[]) {
+        const share =
+          item.personId === filter.personId
+            ? new Prisma.Decimal(item.amount)
+            : item.splits?.[0]
+              ? new Prisma.Decimal(item.splits[0].amount)
+              : new Prisma.Decimal(0);
+
+        totalShare = totalShare.plus(share);
+        if (item.type === TransactionType.EXPENSE) {
+          totalExpense = totalExpense.plus(share);
+        } else if (item.type === TransactionType.INCOME) {
+          totalIncome = totalIncome.plus(share);
+        }
+      }
+
+      filteredPersonSummary = {
+        personId: filter.personId,
+        totalExpense: Number(totalExpense.toFixed(2)),
+        totalIncome: Number(totalIncome.toFixed(2)),
+        totalShare: Number(totalShare.toFixed(2)),
+        transactionCount: allMatching.length,
+      };
+    }
 
     return {
       data: sanitized,
@@ -524,6 +660,7 @@ export class TransactionsService {
         page,
         limit,
         totalPages: Math.ceil(total / limit),
+        ...(filteredPersonSummary ? { filteredPersonSummary } : {}),
       },
     };
   }
@@ -604,6 +741,15 @@ export class TransactionsService {
         }
       }
 
+      const hasAttributionUpdate =
+        dto.personId !== undefined ||
+        dto.splitMode !== undefined ||
+        dto.splits !== undefined;
+
+      if (hasAttributionUpdate) {
+        await this.applyTransactionAttributionUpdate(tx, transaction, targetIds, dto);
+      }
+
       const updated = await tx.transaction.findUnique({
         where: { id },
         include: {
@@ -616,6 +762,14 @@ export class TransactionsService {
           },
           person: {
             select: { id: true, name: true, color: true, avatarUrl: true },
+          },
+          splits: {
+            include: {
+              person: {
+                select: { id: true, name: true, color: true, avatarUrl: true },
+              },
+            },
+            orderBy: { createdAt: 'asc' },
           },
           user: {
             select: { id: true, name: true, email: true },
@@ -639,6 +793,7 @@ export class TransactionsService {
       return {
         ...updated,
         tags: flatTags,
+        splits: this.normalizeSplits((updated as any).splits),
       };
     });
   }
@@ -807,6 +962,187 @@ export class TransactionsService {
     });
 
     return grouped.map((item: any) => item.description);
+  }
+
+  private normalizeSplits(splits: any[] | undefined): any[] {
+    if (!Array.isArray(splits)) {
+      return [];
+    }
+    return splits.map((split) => ({
+      ...split,
+      amount: Number(split.amount),
+      percentage: split.percentage != null ? Number(split.percentage) : null,
+    }));
+  }
+
+  private resolvePersonShareAmount(
+    tx: any,
+    normalizedSplits: any[],
+    personId: string,
+  ): number {
+    if (tx.personId === personId) {
+      return Number(tx.amount);
+    }
+    const matched = normalizedSplits.find((split) => split.personId === personId);
+    return matched ? Number(matched.amount) : 0;
+  }
+
+  private async applyTransactionAttributionUpdate(
+    tx: Prisma.TransactionClient,
+    transaction: any,
+    targetIds: string[],
+    dto: UpdateTransactionDto,
+  ): Promise<void> {
+    if (transaction.type === TransactionType.TRANSFER) {
+      throw new BadRequestException(
+        'Não é possível atribuir pessoas ou rateio a transferências',
+      );
+    }
+
+    if (!transaction.familyId) {
+      throw new BadRequestException(
+        'Atribuição de pessoa ou rateio só é permitida em lançamentos familiares',
+      );
+    }
+
+    const hasNonNullSplitFields =
+      (dto.splitMode !== undefined && dto.splitMode !== null) ||
+      (dto.splits !== undefined && dto.splits !== null);
+    const hasNonNullPersonId = dto.personId !== undefined && dto.personId !== null;
+
+    if (hasNonNullPersonId && hasNonNullSplitFields) {
+      throw new BadRequestException('Informe personId ou splitMode/splits, nunca ambos');
+    }
+
+    if (hasNonNullSplitFields) {
+      if (!dto.splitMode || !dto.splits) {
+        throw new BadRequestException('splitMode e splits devem ser informados juntos');
+      }
+      if (transaction.type !== TransactionType.EXPENSE) {
+        throw new BadRequestException('Divisão entre pessoas só é permitida para despesas');
+      }
+
+      const editedAmount = new Prisma.Decimal(transaction.amount);
+      const baseSplits = calculateSplits(editedAmount, dto.splitMode, dto.splits);
+      await this.validateFamilyPeople(
+        tx,
+        transaction.familyId,
+        baseSplits.map((s) => s.personId),
+      );
+
+      let siblings: { id: string; amount: Prisma.Decimal }[] = [
+        { id: transaction.id, amount: editedAmount },
+      ];
+      if (targetIds.length > 1) {
+        const fetched = await tx.transaction.findMany({
+          where: { id: { in: targetIds } },
+          select: { id: true, amount: true },
+          orderBy: [{ installmentNumber: 'asc' }, { createdAt: 'asc' }],
+        });
+        if (fetched.length > 0) {
+          siblings = fetched;
+        }
+      }
+
+      const perSiblingSplits = siblings.map((sib) => {
+        const sibAmount = new Prisma.Decimal(sib.amount ?? editedAmount);
+        if (dto.splitMode === SplitMode.FIXED) {
+          return {
+            id: sib.id,
+            splits: scaleSplitsToAmount(sibAmount, baseSplits, editedAmount),
+          };
+        }
+        return {
+          id: sib.id,
+          splits: calculateSplits(sibAmount, dto.splitMode!, dto.splits!),
+        };
+      });
+
+      await tx.transactionSplit.deleteMany({
+        where: { transactionId: { in: targetIds } },
+      });
+      await tx.transaction.updateMany({
+        where: { id: { in: targetIds } },
+        data: { personId: null, splitMode: dto.splitMode },
+      });
+      for (const entry of perSiblingSplits) {
+        await this.persistTransactionSplits(tx, entry.id, entry.splits);
+      }
+      return;
+    }
+
+    if (hasNonNullPersonId) {
+      const person = await tx.person.findUnique({
+        where: { id: dto.personId! },
+      });
+      if (!person || person.deletedAt) {
+        throw new NotFoundException('Pessoa informada não encontrada');
+      }
+      if (person.familyId !== transaction.familyId) {
+        throw new ForbiddenException(
+          'A pessoa selecionada não pertence a este grupo familiar',
+        );
+      }
+
+      await tx.transactionSplit.deleteMany({
+        where: { transactionId: { in: targetIds } },
+      });
+      await tx.transaction.updateMany({
+        where: { id: { in: targetIds } },
+        data: { personId: dto.personId!, splitMode: null },
+      });
+      return;
+    }
+
+    // Clear attribution (nulls)
+    await tx.transactionSplit.deleteMany({
+      where: { transactionId: { in: targetIds } },
+    });
+    await tx.transaction.updateMany({
+      where: { id: { in: targetIds } },
+      data: { personId: null, splitMode: null },
+    });
+  }
+
+  private async validateFamilyPeople(
+    client: Prisma.TransactionClient | PrismaService,
+    familyId: string,
+    personIds: string[],
+  ): Promise<void> {
+    const uniqueIds = Array.from(new Set(personIds));
+    const foundPeople = await client.person.findMany({
+      where: {
+        id: { in: uniqueIds },
+        deletedAt: null,
+      },
+      select: { id: true, familyId: true },
+    });
+
+    if (foundPeople.length !== uniqueIds.length) {
+      throw new NotFoundException('Uma ou mais pessoas informadas não foram encontradas');
+    }
+
+    const foreignPerson = foundPeople.find((p) => p.familyId !== familyId);
+    if (foreignPerson) {
+      throw new ForbiddenException(
+        'Uma ou mais pessoas selecionadas não pertencem a este grupo familiar',
+      );
+    }
+  }
+
+  private async persistTransactionSplits(
+    tx: Prisma.TransactionClient,
+    transactionId: string,
+    splits: CalculatedSplit[],
+  ): Promise<void> {
+    await tx.transactionSplit.createMany({
+      data: splits.map((split) => ({
+        transactionId,
+        personId: split.personId,
+        amount: split.amount,
+        percentage: split.percentage,
+      })),
+    });
   }
 
   private async verifyFamilyAccess(userId: string, familyId: string, isMutation: boolean = false) {
