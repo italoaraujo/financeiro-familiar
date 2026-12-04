@@ -53,6 +53,8 @@ describe('AuthService', () => {
         email: 'maria@email.com',
         passwordHash: 'hashedpassword',
         avatarUrl: null,
+        privacyAcceptedAt: null,
+        anonymizedAt: null,
         createdAt: new Date(),
         updatedAt: new Date(),
       });

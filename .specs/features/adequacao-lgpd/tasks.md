@@ -89,10 +89,10 @@ T11 → T12 → T13 → T14
 
 **Done when**:
 
-- [ ] `User` possui `privacyAcceptedAt` (`DateTime?`), `anonymizedAt` (`DateTime?`) e relações de convites
-- [ ] Enum `FamilyInvitationStatus` e model `FamilyInvitation` (`family_invitations`) definidos com índices e cascades
-- [ ] Gate check passes: `cd backend && npx prisma validate && npx prisma generate && npm test && npm run build`
-- [ ] Test count: 447 tests pass (no silent deletions)
+- [x] `User` possui `privacyAcceptedAt` (`DateTime?`), `anonymizedAt` (`DateTime?`) e relações de convites
+- [x] Enum `FamilyInvitationStatus` e model `FamilyInvitation` (`family_invitations`) definidos com índices e cascades
+- [x] Gate check passes: `cd backend && npx prisma validate && npx prisma generate && npm test && npm run build`
+- [x] Test count: 447 tests pass (no silent deletions)
 
 **Tests**: none
 **Gate**: build
