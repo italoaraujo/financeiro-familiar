@@ -19,6 +19,7 @@ import {
   Menu,
   X,
   Eye,
+  ShieldCheck,
 } from 'lucide-react';
 import { APP_VERSION } from '../../lib/version';
 
@@ -60,6 +61,7 @@ export default function AppShell({ children }: AppShellProps) {
     { name: 'Metas Financeiras', href: '/goals', icon: Target },
     { name: 'Grupo Familiar', href: '/family', icon: Users },
     { name: 'Relatórios & Exportação', href: '/reports', icon: FileSpreadsheet },
+    { name: 'Minha Conta & Privacidade', href: '/account', icon: ShieldCheck },
   ];
 
   const currentFamilyName = user.memberships?.find(
@@ -139,7 +141,9 @@ export default function AppShell({ children }: AppShellProps) {
         </div>
 
         <div className="pt-2.5 mt-2.5 border-t border-slate-800/40 flex items-center justify-between text-[11px] text-slate-500">
-          <span>Versão</span>
+          <Link href="/privacy" className="hover:text-emerald-400 transition-colors">
+            Privacidade (LGPD)
+          </Link>
           <span className="font-mono text-slate-400 font-medium">v{APP_VERSION}</span>
         </div>
       </div>

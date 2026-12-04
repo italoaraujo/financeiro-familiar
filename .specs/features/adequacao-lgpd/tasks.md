@@ -376,10 +376,10 @@ T11 → T12 → T13 → T14
 
 **Done when**:
 
-- [ ] `/account` permite editar nome/e-mail (solicitando senha atual ao trocar e-mail), trocar senha com logout após sucesso, baixar JSON (`GET /users/me/export`) e paginar `GET /audit-logs`
-- [ ] Zona de Perigo bloqueia com orientação quando usuário é `OWNER` de grupo com membros e permite encerrar conta com senha + `EXCLUIR`
-- [ ] `AppShell.tsx` inclui acesso a `/account` na sidebar e link para `/privacy` no rodapé
-- [ ] Gate check passes: `cd frontend && npm run lint && npm run build`
+- [x] `/account` permite editar nome/e-mail (solicitando senha atual ao trocar e-mail), trocar senha com logout após sucesso, baixar JSON (`GET /users/me/export`) e paginar `GET /audit-logs`
+- [x] Zona de Perigo bloqueia com orientação quando usuário é `OWNER` de grupo com membros e permite encerrar conta com senha + `EXCLUIR`
+- [x] `AppShell.tsx` inclui acesso a `/account` na sidebar e link para `/privacy` no rodapé
+- [x] Gate check passes: `cd frontend && npm run lint && npm run build`
 
 **Tests**: none
 **Gate**: build
