@@ -388,6 +388,58 @@ describe('FamiliesService', () => {
     });
   });
 
+  describe('updateMemberRole', () => {
+    it('should allow OWNER to update a member role between ADMIN, MEMBER and VIEWER', async () => {
+      prisma.familyMember.findUnique
+        .mockResolvedValueOnce({ role: FamilyMemberRole.OWNER, userId: 'owner-id' })
+        .mockResolvedValueOnce({ role: FamilyMemberRole.MEMBER, userId: 'member-id' });
+      prisma.familyMember.update.mockResolvedValueOnce({
+        id: 'fm-1',
+        role: FamilyMemberRole.VIEWER,
+        user: { id: 'member-id', name: 'Ana', email: 'ana@email.com', avatarUrl: null },
+      });
+
+      const updated = await service.updateMemberRole('owner-id', 'family-1', 'member-id', {
+        role: FamilyMemberRole.VIEWER,
+      });
+
+      expect(updated.role).toBe(FamilyMemberRole.VIEWER);
+      expect(prisma.familyMember.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { familyId_userId: { familyId: 'family-1', userId: 'member-id' } },
+          data: { role: FamilyMemberRole.VIEWER },
+        }),
+      );
+    });
+
+    it('should block assigning OWNER role or modifying OWNER/ADMIN without OWNER privilege', async () => {
+      prisma.familyMember.findUnique.mockResolvedValueOnce({ role: FamilyMemberRole.OWNER });
+      await expect(
+        service.updateMemberRole('owner-id', 'family-1', 'member-id', {
+          role: FamilyMemberRole.OWNER,
+        }),
+      ).rejects.toThrow(BadRequestException);
+
+      prisma.familyMember.findUnique
+        .mockResolvedValueOnce({ role: FamilyMemberRole.ADMIN, userId: 'admin-1' })
+        .mockResolvedValueOnce({ role: FamilyMemberRole.MEMBER, userId: 'member-1' });
+      await expect(
+        service.updateMemberRole('admin-1', 'family-1', 'member-1', {
+          role: FamilyMemberRole.ADMIN,
+        }),
+      ).rejects.toThrow(ForbiddenException);
+
+      prisma.familyMember.findUnique
+        .mockResolvedValueOnce({ role: FamilyMemberRole.ADMIN, userId: 'admin-1' })
+        .mockResolvedValueOnce({ role: FamilyMemberRole.OWNER, userId: 'owner-1' });
+      await expect(
+        service.updateMemberRole('admin-1', 'family-1', 'owner-1', {
+          role: FamilyMemberRole.MEMBER,
+        }),
+      ).rejects.toThrow(BadRequestException);
+    });
+  });
+
   describe('removeMember', () => {
     it('should throw ForbiddenException if requester is not OWNER or ADMIN', async () => {
       prisma.familyMember.findUnique.mockResolvedValueOnce({

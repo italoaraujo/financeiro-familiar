@@ -12,6 +12,7 @@ import { CreateFamilyDto } from './dto/create-family.dto';
 import { AddMemberDto } from './dto/add-member.dto';
 import { CreatePersonDto } from './dto/create-person.dto';
 import { DeleteFamilyDto } from './dto/delete-family.dto';
+import { UpdateMemberRoleDto } from './dto/update-member-role.dto';
 import { FamilyInvitationStatus, FamilyMemberRole } from '@prisma/client';
 
 @Injectable()
@@ -472,6 +473,63 @@ export class FamiliesService {
     });
 
     return { message: 'Grupo familiar excluído com sucesso' };
+  }
+
+  async updateMemberRole(
+    userId: string,
+    familyId: string,
+    targetUserId: string,
+    dto: UpdateMemberRoleDto,
+  ) {
+    const requester = await this.prisma.familyMember.findUnique({
+      where: {
+        familyId_userId: { familyId, userId },
+      },
+    });
+
+    if (!requester || (requester.role !== FamilyMemberRole.OWNER && requester.role !== FamilyMemberRole.ADMIN)) {
+      throw new ForbiddenException('Apenas administradores podem alterar o papel de membros');
+    }
+
+    if (dto.role === FamilyMemberRole.OWNER) {
+      throw new BadRequestException(
+        'Não é permitido atribuir o papel de OWNER por aqui. Utilize a transferência de titularidade.',
+      );
+    }
+
+    const targetMember = await this.prisma.familyMember.findUnique({
+      where: {
+        familyId_userId: { familyId, userId: targetUserId },
+      },
+    });
+
+    if (!targetMember) {
+      throw new NotFoundException('Membro não encontrado no grupo familiar');
+    }
+
+    if (targetMember.role === FamilyMemberRole.OWNER) {
+      throw new BadRequestException('Não é possível alterar o papel do proprietário da família');
+    }
+
+    if (targetMember.role === FamilyMemberRole.ADMIN && requester.role !== FamilyMemberRole.OWNER) {
+      throw new ForbiddenException('Apenas o proprietário da família pode alterar o papel de outros administradores');
+    }
+
+    if (dto.role === FamilyMemberRole.ADMIN && requester.role !== FamilyMemberRole.OWNER) {
+      throw new ForbiddenException('Apenas o proprietário da família pode promover membros a administrador');
+    }
+
+    return this.prisma.familyMember.update({
+      where: {
+        familyId_userId: { familyId, userId: targetUserId },
+      },
+      data: { role: dto.role },
+      include: {
+        user: {
+          select: { id: true, name: true, email: true, avatarUrl: true },
+        },
+      },
+    });
   }
 
   async removeMember(userId: string, familyId: string, targetUserId: string) {

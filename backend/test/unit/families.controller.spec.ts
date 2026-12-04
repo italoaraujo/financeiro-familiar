@@ -20,6 +20,7 @@ describe('FamiliesController (LGPD Routes)', () => {
       leaveFamily: jest.fn().mockResolvedValue({ message: 'Você saiu do grupo familiar com sucesso' }),
       transferOwnership: jest.fn().mockResolvedValue({ message: 'Titularidade do grupo familiar transferida com sucesso' }),
       deleteFamily: jest.fn().mockResolvedValue({ message: 'Grupo familiar excluído com sucesso' }),
+      updateMemberRole: jest.fn().mockResolvedValue({ id: 'fm-1', role: FamilyMemberRole.VIEWER }),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -92,5 +93,15 @@ describe('FamiliesController (LGPD Routes)', () => {
     const deleted = await controller.deleteFamily('owner-1', 'fam-1', deleteDto);
     expect(familiesService.deleteFamily).toHaveBeenCalledWith('owner-1', 'fam-1', deleteDto);
     expect(deleted.message).toContain('excluído');
+  });
+
+  it('PATCH /families/:id/members/:memberId deve atualizar papel do membro', async () => {
+    const res = await controller.updateMemberRole('owner-1', 'fam-1', 'member-2', {
+      role: FamilyMemberRole.VIEWER,
+    });
+    expect(familiesService.updateMemberRole).toHaveBeenCalledWith('owner-1', 'fam-1', 'member-2', {
+      role: FamilyMemberRole.VIEWER,
+    });
+    expect(res.role).toBe(FamilyMemberRole.VIEWER);
   });
 });

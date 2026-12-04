@@ -17,6 +17,7 @@ import { AddMemberDto } from './dto/add-member.dto';
 import { CreatePersonDto } from './dto/create-person.dto';
 import { TransferOwnershipDto } from './dto/transfer-ownership.dto';
 import { DeleteFamilyDto } from './dto/delete-family.dto';
+import { UpdateMemberRoleDto } from './dto/update-member-role.dto';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { GetUser } from '../../common/decorators/get-user.decorator';
 
@@ -144,6 +145,17 @@ export class FamiliesController {
     @Body() dto: AddMemberDto,
   ) {
     return this.familiesService.addMember(userId, familyId, dto);
+  }
+
+  @Patch(':id/members/:memberId')
+  @ApiOperation({ summary: 'Alterar o nível de acesso (papel) de um membro do grupo familiar' })
+  async updateMemberRole(
+    @GetUser('id') userId: string,
+    @Param('id') familyId: string,
+    @Param('memberId') targetUserId: string,
+    @Body() dto: UpdateMemberRoleDto,
+  ) {
+    return this.familiesService.updateMemberRole(userId, familyId, targetUserId, dto);
   }
 
   @Delete(':id/members/:memberId')

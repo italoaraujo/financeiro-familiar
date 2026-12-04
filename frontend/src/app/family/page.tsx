@@ -335,6 +335,20 @@ export default function FamilyPage() {
     }
   };
 
+  const handleUpdateMemberRole = async (targetUserId: string, role: string) => {
+    if (!currentFamily) return;
+    try {
+      await apiRequest(`/families/${currentFamily.id}/members/${targetUserId}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ role }),
+      });
+      await refreshUserData();
+      loadData();
+    } catch (err: any) {
+      alert(err.message || 'Erro ao atualizar permissão do membro');
+    }
+  };
+
   const getRoleIcon = (role: string) => {
     switch (role) {
       case 'OWNER':
@@ -618,12 +632,31 @@ export default function FamilyPage() {
                     </div>
 
                     <div className="flex items-center justify-between sm:justify-end gap-3 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-800/60">
-                      <div className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1 bg-slate-800 rounded-lg text-xs font-semibold text-slate-300">
-                        {getRoleIcon(m.role)}
-                        <span>{m.role}</span>
-                      </div>
+                      {m.role !== 'OWNER' &&
+                      m.user?.id !== user?.id &&
+                      canManageFamily &&
+                      (isOwnerOfCurrent || m.role !== 'ADMIN') ? (
+                        <div className="flex items-center gap-1.5">
+                          {getRoleIcon(m.role)}
+                          <select
+                            value={m.role}
+                            onChange={(e) => handleUpdateMemberRole(m.user?.id, e.target.value)}
+                            aria-label={`Alterar permissão de ${m.user?.name || m.user?.email || 'membro'}`}
+                            className="bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1 text-xs font-semibold text-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer"
+                          >
+                            {isOwnerOfCurrent && <option value="ADMIN">ADMIN (Administrador)</option>}
+                            <option value="MEMBER">MEMBER (Membro)</option>
+                            <option value="VIEWER">VIEWER (Visualizador)</option>
+                          </select>
+                        </div>
+                      ) : (
+                        <div className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1 bg-slate-800 rounded-lg text-xs font-semibold text-slate-300">
+                          {getRoleIcon(m.role)}
+                          <span>{m.role}</span>
+                        </div>
+                      )}
 
-                      {m.role !== 'OWNER' && canManageFamily && (
+                      {m.role !== 'OWNER' && canManageFamily && (isOwnerOfCurrent || m.role !== 'ADMIN') && (
                         <button
                           onClick={() => handleRemoveMember(m.user?.id)}
                           className="p-1.5 text-slate-500 hover:text-rose-400 rounded-lg hover:bg-slate-800 transition-colors"
