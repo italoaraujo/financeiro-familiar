@@ -272,11 +272,11 @@ T11 → T12 → T13 → T14
 
 **Done when**:
 
-- [ ] `UsersController` expõe os 5 endpoints protegidos por `JwtAuthGuard` e revoga o token atual em `PATCH /users/me/password` e `DELETE /users/me`
-- [ ] `UsersModule` importa `forwardRef(() => AuthModule)` sem dependência circular no build/teste
-- [ ] Suíte `backend/test/unit/users.controller.spec.ts` criada e passando
-- [ ] Gate check passes: `cd backend && npm test && npm run build`
-- [ ] Test count: 488+ tests pass
+- [x] `UsersController` expõe os 5 endpoints protegidos por `JwtAuthGuard` e revoga o token atual em `PATCH /users/me/password` e `DELETE /users/me`
+- [x] `UsersModule` importa `forwardRef(() => AuthModule)` sem dependência circular no build/teste
+- [x] Suíte `backend/test/unit/users.controller.spec.ts` criada e passando
+- [x] Gate check passes: `cd backend && npm test && npm run build`
+- [x] Test count: 490+ tests pass
 
 **Tests**: unit
 **Gate**: full
