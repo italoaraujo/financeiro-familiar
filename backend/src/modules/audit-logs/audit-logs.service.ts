@@ -16,10 +16,15 @@ export class AuditLogsService {
    */
   async createLog(input: CreateAuditLogInput): Promise<void> {
     try {
+      let resolvedFamilyId = input.familyId || null;
+      if (!resolvedFamilyId && input.entityName && input.entityId) {
+        resolvedFamilyId = await this.resolveFamilyIdFromEntity(input.entityName, input.entityId);
+      }
+
       await this.prisma.auditLog.create({
         data: {
           userId: input.userId || null,
-          familyId: input.familyId || null,
+          familyId: resolvedFamilyId,
           entityName: input.entityName || null,
           entityId: input.entityId || null,
           action: input.action,
@@ -183,5 +188,41 @@ export class AuditLogsService {
     });
 
     return { anonymizedCount: result.count };
+  }
+
+  private async resolveFamilyIdFromEntity(
+    entityName: string,
+    entityId: string,
+  ): Promise<string | null> {
+    if (entityName === 'Family') {
+      return entityId;
+    }
+
+    const delegateMap: Record<string, keyof PrismaService> = {
+      Transaction: 'transaction',
+      Account: 'account',
+      CreditCard: 'creditCard',
+      Category: 'category',
+      Goal: 'goal',
+      Budget: 'budget',
+      tags: 'tag',
+    };
+
+    const delegateKey = delegateMap[entityName];
+    if (!delegateKey) {
+      return null;
+    }
+
+    const delegate = (this.prisma as any)?.[delegateKey];
+    if (!delegate || typeof delegate.findUnique !== 'function') {
+      return null;
+    }
+
+    const record = await delegate.findUnique({
+      where: { id: entityId },
+      select: { familyId: true },
+    });
+
+    return record?.familyId || null;
   }
 }

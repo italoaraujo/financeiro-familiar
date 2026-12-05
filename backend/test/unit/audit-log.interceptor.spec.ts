@@ -293,4 +293,49 @@ describe('AuditLogInterceptor', () => {
       },
     });
   });
+
+  it('deve resolver familyId a partir da rota /families/:id ou do retorno da operação', (done) => {
+    const famUuid = '11111111-1111-4111-8111-111111111111';
+    const famContext = createMockContext(
+      'PATCH',
+      `/families/${famUuid}/members/user-2`,
+      { role: 'VIEWER' },
+      { id: 'owner-1' },
+    );
+    const next1: CallHandler = { handle: () => of({ id: 'fm-1', role: 'VIEWER' }) };
+
+    interceptor.intercept(famContext, next1).subscribe({
+      next: () => {
+        expect(auditLogsService.createLog).toHaveBeenCalledWith(
+          expect.objectContaining({
+            familyId: famUuid,
+            entityName: 'Family',
+            entityId: famUuid,
+          }),
+        );
+
+        const txContext = createMockContext(
+          'PUT',
+          '/transactions/22222222-2222-4222-8222-222222222222',
+          { description: 'Ajuste' },
+          { id: 'owner-1' },
+        );
+        const next2: CallHandler = {
+          handle: () => of({ id: '22222222-2222-4222-8222-222222222222', familyId: famUuid }),
+        };
+
+        interceptor.intercept(txContext, next2).subscribe({
+          next: () => {
+            expect(auditLogsService.createLog).toHaveBeenLastCalledWith(
+              expect.objectContaining({
+                familyId: famUuid,
+                entityName: 'Transaction',
+              }),
+            );
+            done();
+          },
+        });
+      },
+    });
+  });
 });
