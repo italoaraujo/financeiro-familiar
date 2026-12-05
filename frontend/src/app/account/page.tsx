@@ -7,7 +7,7 @@ import { Modal } from '../../components/ui/Modal';
 import { useAuth } from '../../context/AuthContext';
 import { apiRequest } from '../../lib/api';
 import { evaluatePasswordRules } from '../../lib/password-rules';
-import { formatDateTime } from '../../lib/formatters';
+import { formatDateTime, getLocalDateInputValue } from '../../lib/formatters';
 import {
   ShieldCheck,
   User,
@@ -207,7 +207,7 @@ export default function AccountPrivacyPage() {
       const blob = new Blob([jsonStr], { type: 'application/json;charset=utf-8' });
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
-      const dateTag = new Date().toISOString().slice(0, 10);
+      const dateTag = getLocalDateInputValue();
       link.href = url;
       link.download = `meus-dados-lgpd-${dateTag}.json`;
       document.body.appendChild(link);

@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import AppShell from '../../components/layout/AppShell';
 import { useAuth } from '../../context/AuthContext';
 import { apiRequest } from '../../lib/api';
-import { formatCurrency, formatDate, formatTransactionDateTime } from '../../lib/formatters';
+import { formatCurrency, formatDate, formatTransactionDateTime, getLocalDateInputValue } from '../../lib/formatters';
 import {
   Plus,
   Search,
@@ -81,7 +81,7 @@ function TransactionsContent() {
   // Form State
   const [amount, setAmount] = useState('');
   const [description, setDescription] = useState('');
-  const [transactionDate, setTransactionDate] = useState(new Date().toISOString().split('T')[0]);
+  const [transactionDate, setTransactionDate] = useState(() => getLocalDateInputValue());
   const [transactionTime, setTransactionTime] = useState('');
   const [categoryId, setCategoryId] = useState('');
   const [accountId, setAccountId] = useState('');

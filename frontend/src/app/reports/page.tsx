@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import AppShell from '../../components/layout/AppShell';
 import { useAuth } from '../../context/AuthContext';
 import { apiRequest } from '../../lib/api';
-import { formatCurrency } from '../../lib/formatters';
+import { formatCurrency, getLocalDateInputValue } from '../../lib/formatters';
 import { CashFlowTooltip } from '../../components/charts/CashFlowTooltip';
 import {
   Download,
@@ -101,7 +101,7 @@ export default function ReportsPage() {
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `relatorio-financeiro-${new Date().toISOString().split('T')[0]}.csv`;
+      a.download = `relatorio-financeiro-${getLocalDateInputValue()}.csv`;
       document.body.appendChild(a);
       a.click();
       window.URL.revokeObjectURL(url);
