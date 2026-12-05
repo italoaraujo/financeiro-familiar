@@ -95,7 +95,7 @@ export default function FamilyPage() {
       setFamilies(fams || []);
       setPendingInvitations(incomingInvites || []);
 
-      if (fams && fams.length > 0) {
+      if (fams && fams.length > 0 && (selectedFamilyId || fams.length === 1)) {
         const activeFamId = selectedFamilyId || fams[0].family?.id || fams[0].id;
         const [details, ppl] = await Promise.all([
           apiRequest(`/families/${activeFamId}`),
@@ -449,10 +449,10 @@ export default function FamilyPage() {
           </div>
         )}
 
-        {/* Family Details Card */}
+        {/* Family Details Card or Multi-Family List */}
         {loading ? (
           <div className="py-12 text-center text-slate-500 text-xs sm:text-sm">Carregando grupo familiar...</div>
-        ) : !currentFamily ? (
+        ) : families.length === 0 ? (
           <div className="bg-slate-900/80 border border-slate-800 rounded-2xl p-6 sm:p-12 text-center space-y-4">
             <div className="h-14 w-14 sm:h-16 sm:w-16 bg-emerald-500/10 text-emerald-400 rounded-2xl flex items-center justify-center mx-auto">
               <Users className="h-7 w-7 sm:h-8 sm:w-8" />
@@ -468,8 +468,100 @@ export default function FamilyPage() {
               Criar Meu Grupo Familiar
             </button>
           </div>
-        ) : (
+        ) : !currentFamily && families.length > 1 ? (
+          <div className="space-y-4">
+            <div className="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 sm:p-6 shadow-xl space-y-4">
+              <div>
+                <h2 className="text-base sm:text-lg font-bold text-white">Seus Grupos Familiares ({families.length})</h2>
+                <p className="text-xs sm:text-sm text-slate-400 mt-0.5">
+                  Você está no contexto <strong>Pessoal</strong>. Selecione um grupo abaixo para mudar o contexto e gerenciar integrantes, contas e atividades.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {families.map((membership: any) => {
+                  const fam = membership.family || membership;
+                  const memberCount = fam?.members?.length || 0;
+                  return (
+                    <div
+                      key={fam.id}
+                      className="bg-slate-800/50 border border-slate-700/70 hover:border-emerald-500/40 rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-4 transition-all"
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className="h-11 w-11 rounded-xl bg-gradient-to-tr from-purple-500 to-indigo-500 flex items-center justify-center text-white font-bold text-base shrink-0 shadow">
+                            {fam?.name ? fam.name.charAt(0).toUpperCase() : 'F'}
+                          </div>
+                          <div className="min-w-0">
+                            <h3 className="font-bold text-white text-sm sm:text-base truncate">{fam.name}</h3>
+                            <p className="text-xs text-slate-400 truncate">
+                              {fam.description || 'Gestão financeira compartilhada'}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-1.5 px-2.5 py-1 bg-slate-900 rounded-lg text-[11px] font-semibold text-slate-300 shrink-0 border border-slate-700/80">
+                          {getRoleIcon(membership.role)}
+                          <span>{membership.role}</span>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center justify-between gap-3 pt-3 border-t border-slate-700/60">
+                        <span className="text-xs text-slate-400">
+                          {memberCount} {memberCount === 1 ? 'integrante' : 'integrantes'}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setSelectedFamilyId(fam.id)}
+                          className="inline-flex items-center gap-1.5 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-slate-950 font-bold px-3.5 py-2 rounded-xl text-xs shadow-lg shadow-emerald-500/15 transition-all"
+                        >
+                          <ArrowRightLeft className="h-3.5 w-3.5" />
+                          <span>Mudar para este Grupo</span>
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        ) : currentFamily ? (
           <div className="space-y-5 sm:space-y-6">
+            {/* Quick Context Switcher when user has multiple families */}
+            {families.length > 1 && (
+              <div className="bg-slate-900/70 border border-slate-800 rounded-2xl p-3 sm:p-4 flex flex-wrap items-center justify-between gap-2.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-xs font-semibold text-slate-400 mr-1">Trocar grupo:</span>
+                  {families.map((membership: any) => {
+                    const fam = membership.family || membership;
+                    const isCurrent = fam.id === currentFamily.id;
+                    return (
+                      <button
+                        key={fam.id}
+                        type="button"
+                        onClick={() => setSelectedFamilyId(fam.id)}
+                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all ${
+                          isCurrent
+                            ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
+                            : 'bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700'
+                        }`}
+                      >
+                        {getRoleIcon(membership.role)}
+                        <span>{fam.name}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSelectedFamilyId(null)}
+                  className="text-xs font-semibold text-slate-400 hover:text-white px-2.5 py-1.5 rounded-lg hover:bg-slate-800 transition-colors"
+                >
+                  Ver todos (Contexto Pessoal)
+                </button>
+              </div>
+            )}
+
             {/* Info Banner */}
             <div className="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div className="flex items-center gap-3.5 sm:gap-4 min-w-0">
@@ -791,7 +883,7 @@ export default function FamilyPage() {
               </div>
             )}
           </div>
-        )}
+        ) : null}
 
         {/* Create Family Modal */}
         <Modal isOpen={isFamilyModalOpen} onClose={() => setIsFamilyModalOpen(false)}>
