@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import AppShell from '../../components/layout/AppShell';
 import { useAuth } from '../../context/AuthContext';
 import { apiRequest } from '../../lib/api';
-import { formatCurrency, formatDate, formatTransactionDateTime, getLocalDateInputValue } from '../../lib/formatters';
+import { formatCurrency, formatDate, formatTransactionDateTime, getLocalDateInputValue, getLocalTimeInputValue } from '../../lib/formatters';
 import {
   Plus,
   Search,
@@ -82,7 +82,7 @@ function TransactionsContent() {
   const [amount, setAmount] = useState('');
   const [description, setDescription] = useState('');
   const [transactionDate, setTransactionDate] = useState(() => getLocalDateInputValue());
-  const [transactionTime, setTransactionTime] = useState('');
+  const [transactionTime, setTransactionTime] = useState(() => getLocalTimeInputValue());
   const [categoryId, setCategoryId] = useState('');
   const [accountId, setAccountId] = useState('');
   const [destinationAccountId, setDestinationAccountId] = useState('');
@@ -174,11 +174,17 @@ function TransactionsContent() {
     }
   };
 
+  const openCreateModal = () => {
+    setTransactionDate(getLocalDateInputValue());
+    setTransactionTime(getLocalTimeInputValue());
+    setIsModalOpen(true);
+  };
+
   useEffect(() => {
     if (!user) return;
     if (searchParams.get('new') === 'true') {
       if (!isViewer) {
-        setIsModalOpen(true);
+        openCreateModal();
       }
       router.replace('/transactions', { scroll: false });
     }
@@ -205,7 +211,8 @@ function TransactionsContent() {
   const resetCreateForm = () => {
     setAmount('');
     setDescription('');
-    setTransactionTime('');
+    setTransactionDate(getLocalDateInputValue());
+    setTransactionTime(getLocalTimeInputValue());
     setNotes('');
     setCreateSplitValue(DEFAULT_PERSON_SPLIT_VALUE);
     setIsCreateSplitValid(true);
@@ -431,7 +438,7 @@ function TransactionsContent() {
 
           {!isViewer && (
             <button
-              onClick={() => setIsModalOpen(true)}
+              onClick={openCreateModal}
               className="inline-flex items-center justify-center gap-2 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-slate-950 font-semibold px-4 py-2.5 rounded-xl text-xs sm:text-sm shadow-lg shadow-emerald-500/20 transition-all w-full sm:w-auto"
             >
               <Plus className="h-4 w-4 shrink-0" />
