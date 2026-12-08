@@ -266,23 +266,31 @@
 - **Date**: 2026-12-03
 - **Status**: active
 
+### AD-034
+- **Decision**: Adotar conformidade LGPD enxuta para instância privada/familiar combinando: (1) correção de autorização em `AuditLogsController.findById` (`log.userId !== userId`), mascaramento automático de PII (`email` via `maskEmail`, `notes` como `[REDACTED_NOTE]`, senhas de troca e `name`/`avatarUrl` em `/auth` e `/users`) e rotina configurável `npm run lgpd:purge`; (2) página pública `/privacy` alimentada por `GET /auth/privacy-info` (`.env`) e aceite obrigatório no registro (`User.privacyAcceptedAt`); (3) autoatendimento dos direitos do titular (Art. 18) em `/account` (`UsersController`: perfil, troca de senha com revogação de JWT, portabilidade JSON e encerramento por anonimização tombstone `User.anonymizedAt` com deleção física de dados pessoais e preservação contábil de famílias compartilhadas); (4) consentimento explícito na entrada de famílias via `FamilyInvitation` (inclusive delegando `POST /families/:id/members`), saída voluntária (`POST /families/:id/leave`), transferência de titularidade (`PATCH /families/:id/transfer-ownership`) e exclusão de família solo (`DELETE /families/:id`); e (5) guia de governança `docs/LGPD_GOVERNANCA.md`.
+- **Reason**: Atende aos princípios de transparência, minimização, segurança e direitos do titular da LGPD (Lei nº 13.709/2018) sem introduzir complexidade excessiva (sem reaceite versionado, SMTP ou banners de marketing) e sem comprometer a integridade referencial de grupos familiares compartilhados.
+- **Trade-off**: Exige que `OWNER` transfira a titularidade ou exclua grupos antes de encerrar a conta (`HTTP 409`) e que convidados aceitem explicitamente convites no app antes de ingressar em uma família.
+- **Scope**: `backend/prisma/schema.prisma`, `backend/prisma/lgpd-purge.ts`, módulos `audit-logs`, `auth`, `users` e `families`, `sanitizer.util.ts`, páginas `/privacy`, `/account`, `/family`, `/register`, `/login`, `AppShell`, `.env.example` e `docs/LGPD_GOVERNANCA.md`.
+- **Date**: 2026-12-04
+- **Status**: active
+
 ## Current Execution State
 
-- **Active Feature**: `divisao-compras-pessoas`
-- **Total Tasks**: 10
-- **Completed Tasks**: 10 / 10 (100%)
+- **Active Feature**: `adequacao-lgpd`
+- **Total Tasks**: 14
+- **Completed Tasks**: 14 / 14 (100%)
 - **Status**: **COMPLETE**
-- **Build Status**: Backend `prisma validate/generate` e `npm run build` limpos; suíte Jest aprovada (33 suites, 447/447 testes, +1 suite / +49 novos); Frontend `npm run lint` (0 erros) e `npm run build` Next.js 16.3.8 Turbopack limpos (13 páginas)
-- **Gates Verified**: `validate_spec.py --strict` (0 errors, 0 warnings), `validate_tasks.py` (0 errors), `validate_state.py` (0 errors), Discrimination Sensor (7/7 killed)
+- **Build Status**: Backend `prisma validate` e `npm run build` limpos; suíte Jest aprovada (38 suites, 506/506 testes, +59 novos); Frontend `npm run lint` (0 erros) e `npm run build` Next.js 16.3.8 Turbopack limpos (15 páginas)
+- **Gates Verified**: `validate_spec.py --strict` (0 errors, 0 warnings), `validate_tasks.py` (0 errors), `validate_state.py` (0 errors), Discrimination Sensor (6/6 killed)
 
 ## Handoff
 
-- **Feature**: .specs/features/divisao-compras-pessoas
-- **Phase / Task**: Phase 3 / T10 (All 10 tasks complete & Independent Verifier PASS)
-- **Completed**: T1 (`f80df0b`, Prisma schema), T2 (`a031e73`, `split-calculator.util.ts` + testes), T3 (`cfacb8c`, DTOs + testes), T4 (`5756f02`, `TransactionsService.create` + testes), T5 (`89fd2e6`, `TransactionsService.findAll` + testes), T6 (`a702d28`, `TransactionsService.update` + Swagger + testes), T7 (`83a3e8d`, `CreditCardsService` & `ReportsService` + testes), T8 (`528a376`, `PersonSplitSelector`), T9 (`1e7d482`, `/transactions`), T10 (`f2aeb55`, `/cards`), Fix `SPLIT-08` (`e0bda35`, CSV unassigned assertion)
+- **Feature**: .specs/features/adequacao-lgpd
+- **Phase / Task**: Phase 5 / T14 (All 14 tasks complete & Independent Verifier PASS)
+- **Completed**: T1 (`f0397e9`), T2 (`ae2c4be`), T3 (`b607aa7`), T4 (`f787aaa`), T5 (`88d16d2`), T6 (`d960bbd`), T7 (`bd54169`), T8 (`eac6d1b`), T9 (`1ecb35a`), T10 (`058fc6b`), T11 (`962c215`), T12 (`2785aa6`), T13 (`3989238`), T14 (`2ee2dfe`), Independent Verifier (`validation.md`, PASS 6/6 killed)
 - **In-progress**: None
 - **Next step**: Revisão do usuário, sincronização do schema no banco via `prisma db push` (ou restart do container `api`), e push/merge conforme autorizado
 - **Blockers**: none
 - **Uncommitted files**: none
-- **Branch**: feature/divir_compras
+- **Branch**: feature/lgpd
 

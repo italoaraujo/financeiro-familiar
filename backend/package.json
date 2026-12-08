@@ -6,7 +6,7 @@
   "private": true,
   "license": "UNLICENSED",
   "scripts": {
-    "build": "nest build && tsc prisma/seed.ts --outDir dist/prisma --target ES2021 --module commonjs --skipLibCheck --esModuleInterop",
+    "build": "nest build && tsc prisma/seed.ts prisma/lgpd-purge.ts --outDir dist/prisma --target ES2021 --module commonjs --skipLibCheck --esModuleInterop",
     "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\"",
     "start": "nest start",
     "start:dev": "nest start --watch",
@@ -17,6 +17,8 @@
     "prisma:seed": "ts-node prisma/seed.ts",
     "prisma:seed:perf": "ts-node prisma/seed-perf.ts",
     "prisma:seed:prod": "node dist/prisma/seed.js",
+    "lgpd:purge": "ts-node prisma/lgpd-purge.ts",
+    "lgpd:purge:prod": "node dist/prisma/lgpd-purge.js",
     "test": "jest",
     "test:watch": "jest --watch",
     "test:cov": "jest --coverage",

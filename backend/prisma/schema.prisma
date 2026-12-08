@@ -65,24 +65,35 @@ enum SplitMode {
   PERCENTAGE
 }
 
-model User {
-  id           String         @id @default(uuid()) @db.Uuid
-  name         String         @db.VarChar(100)
-  email        String         @unique @db.VarChar(150)
-  passwordHash String         @map("password_hash") @db.VarChar(255)
-  avatarUrl    String?        @map("avatar_url") @db.VarChar(255)
-  createdAt    DateTime       @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt    DateTime       @updatedAt @map("updated_at") @db.Timestamptz
+enum FamilyInvitationStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  CANCELLED
+}
 
-  ownedFamilies Family[]       @relation("FamilyOwner")
-  memberships   FamilyMember[]
-  accounts      Account[]
-  creditCards   CreditCard[]
-  categories    Category[]
-  transactions  Transaction[]
-  recurrences   Recurrence[]
-  budgets       Budget[]
-  goals         Goal[]
+model User {
+  id                String         @id @default(uuid()) @db.Uuid
+  name              String         @db.VarChar(100)
+  email             String         @unique @db.VarChar(150)
+  passwordHash      String         @map("password_hash") @db.VarChar(255)
+  avatarUrl         String?        @map("avatar_url") @db.VarChar(255)
+  privacyAcceptedAt DateTime?      @map("privacy_accepted_at") @db.Timestamptz
+  anonymizedAt      DateTime?      @map("anonymized_at") @db.Timestamptz
+  createdAt         DateTime       @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt         DateTime       @updatedAt @map("updated_at") @db.Timestamptz
+
+  ownedFamilies       Family[]                 @relation("FamilyOwner")
+  memberships         FamilyMember[]
+  sentInvitations     FamilyInvitation[]       @relation("SentInvitations")
+  receivedInvitations FamilyInvitation[]       @relation("ReceivedInvitations")
+  accounts            Account[]
+  creditCards         CreditCard[]
+  categories          Category[]
+  transactions        Transaction[]
+  recurrences         Recurrence[]
+  budgets             Budget[]
+  goals               Goal[]
   personProfiles      Person[]
   auditLogs           AuditLog[]
   tags                Tag[]
@@ -100,20 +111,40 @@ model Family {
   createdAt   DateTime       @default(now()) @map("created_at") @db.Timestamptz
   updatedAt   DateTime       @updatedAt @map("updated_at") @db.Timestamptz
 
-  owner       User           @relation("FamilyOwner", fields: [ownerId], references: [id])
-  members     FamilyMember[]
-  accounts    Account[]
-  creditCards CreditCard[]
-  categories  Category[]
+  owner        User               @relation("FamilyOwner", fields: [ownerId], references: [id])
+  members      FamilyMember[]
+  invitations  FamilyInvitation[]
+  accounts     Account[]
+  creditCards  CreditCard[]
+  categories   Category[]
   transactions Transaction[]
-  recurrences Recurrence[]
-  budgets     Budget[]
-  goals       Goal[]
-  people      Person[]
-  auditLogs   AuditLog[]
-  tags        Tag[]
+  recurrences  Recurrence[]
+  budgets      Budget[]
+  goals        Goal[]
+  people       Person[]
+  auditLogs    AuditLog[]
+  tags         Tag[]
 
   @@map("families")
+}
+
+model FamilyInvitation {
+  id            String                 @id @default(uuid()) @db.Uuid
+  familyId      String                 @map("family_id") @db.Uuid
+  invitedById   String                 @map("invited_by_id") @db.Uuid
+  invitedUserId String                 @map("invited_user_id") @db.Uuid
+  role          FamilyMemberRole       @default(MEMBER)
+  status        FamilyInvitationStatus @default(PENDING)
+  createdAt     DateTime               @default(now()) @map("created_at") @db.Timestamptz
+  respondedAt   DateTime?              @map("responded_at") @db.Timestamptz
+
+  family      Family @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  invitedBy   User   @relation("SentInvitations", fields: [invitedById], references: [id], onDelete: Cascade)
+  invitedUser User   @relation("ReceivedInvitations", fields: [invitedUserId], references: [id], onDelete: Cascade)
+
+  @@index([familyId, status])
+  @@index([invitedUserId, status])
+  @@map("family_invitations")
 }
 
 model FamilyMember {

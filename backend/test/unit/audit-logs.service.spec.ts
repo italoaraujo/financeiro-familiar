@@ -34,6 +34,7 @@ describe('AuditLogsService', () => {
         findMany: jest.fn().mockResolvedValue([mockAuditLog]),
         findUnique: jest.fn().mockResolvedValue(mockAuditLog),
         count: jest.fn().mockResolvedValue(1),
+        updateMany: jest.fn().mockResolvedValue({ count: 3 }),
       },
     };
 
@@ -91,15 +92,21 @@ describe('AuditLogsService', () => {
   });
 
   describe('findAll', () => {
-    it('deve retornar lista paginada de logs com metadados', async () => {
+    it('deve retornar lista paginada de logs com metadados aplicando minimização LGPD na visão familiar', async () => {
       const result = await service.findAll({
         page: 1,
         limit: 10,
         familyId: 'family-uuid-1',
-      });
+      }, 'other-admin-id');
 
       expect(result).toEqual({
-        data: [mockAuditLog],
+        data: [
+          {
+            ...mockAuditLog,
+            ipAddress: null,
+            userAgent: null,
+          },
+        ],
         meta: {
           total: 1,
           page: 1,
@@ -115,8 +122,32 @@ describe('AuditLogsService', () => {
           take: 10,
           skip: 0,
           orderBy: { createdAt: 'desc' },
+          include: {
+            user: {
+              select: { id: true, name: true },
+            },
+          },
         }),
       );
+    });
+
+    it('deve proteger payload isPrivate de outros membros na visão familiar', async () => {
+      prisma.auditLog.findMany.mockResolvedValueOnce([
+        {
+          ...mockAuditLog,
+          userId: 'member-1',
+          newData: { isPrivate: true, description: 'Compra privada', amount: 200 },
+        },
+      ]);
+
+      const result = await service.findAll(
+        { familyId: 'family-uuid-1' },
+        'admin-2',
+      );
+
+      expect(result.data[0].ipAddress).toBeNull();
+      expect(result.data[0].userAgent).toBeNull();
+      expect(result.data[0].newData).toEqual({ isPrivate: true, description: '[PRIVATE]' });
     });
 
     it('deve aplicar filtros de período, entidade e ação', async () => {
@@ -160,6 +191,38 @@ describe('AuditLogsService', () => {
       await expect(service.findById('non-existent-id')).rejects.toThrow(
         NotFoundException,
       );
+    });
+  });
+
+  describe('anonymizeExpiredLogs', () => {
+    it('deve anonimizar ipAddress, userAgent, oldData e newData de logs mais antigos que retentionDays', async () => {
+      const result = await service.anonymizeExpiredLogs(180);
+
+      expect(result).toEqual({ anonymizedCount: 3 });
+      expect(prisma.auditLog.updateMany).toHaveBeenCalledWith({
+        where: {
+          createdAt: { lt: expect.any(Date) },
+          OR: [
+            { ipAddress: { not: null } },
+            { userAgent: { not: null } },
+            { oldData: { not: expect.anything() } },
+            { newData: { not: expect.anything() } },
+          ],
+        },
+        data: {
+          ipAddress: null,
+          userAgent: null,
+          oldData: expect.anything(),
+          newData: expect.anything(),
+        },
+      });
+    });
+
+    it('deve rejeitar retentionDays menor que 1', async () => {
+      await expect(service.anonymizeExpiredLogs(0)).rejects.toThrow(
+        'retentionDays deve ser maior ou igual a 1',
+      );
+      expect(prisma.auditLog.updateMany).not.toHaveBeenCalled();
     });
   });
 });
