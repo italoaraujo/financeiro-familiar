@@ -5,6 +5,7 @@ import AppShell from '../components/layout/AppShell';
 import { useAuth } from '../context/AuthContext';
 import { apiRequest } from '../lib/api';
 import { formatCurrency, formatDate } from '../lib/formatters';
+import { CashFlowTooltip } from '../components/charts/CashFlowTooltip';
 import {
   Wallet,
   TrendingUp,
@@ -117,7 +118,7 @@ export default function DashboardPage() {
             </div>
             {!isViewer && (
               <Link
-                href="/transactions"
+                href="/transactions?new=true"
                 className="inline-flex items-center justify-center gap-2 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-slate-950 font-semibold px-4 py-2 rounded-xl text-xs sm:text-sm shadow-lg shadow-emerald-500/20 transition-all"
               >
                 <Plus className="h-4 w-4 shrink-0" />
@@ -242,18 +243,7 @@ export default function DashboardPage() {
                   <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
                   <XAxis dataKey="month" stroke="#64748b" fontSize={11} tickLine={false} />
                   <YAxis stroke="#64748b" fontSize={11} tickLine={false} />
-                  <Tooltip
-                    cursor={false}
-                    contentStyle={{
-                      backgroundColor: '#0f172a',
-                      borderColor: '#334155',
-                      borderRadius: '12px',
-                      color: '#f8fafc',
-                    }}
-                    itemStyle={{ fontSize: '12px' }}
-                    labelStyle={{ fontSize: '12px' }}
-                    formatter={(val: any) => [formatCurrency(val), '']}
-                  />
+                  <Tooltip cursor={false} content={<CashFlowTooltip />} />
                   <Legend wrapperStyle={{ fontSize: '12px' }} />
                   <Bar dataKey="income" name="Receitas" fill="#10b981" radius={[4, 4, 0, 0]} />
                   <Bar dataKey="expense" name="Despesas" fill="#f43f5e" radius={[4, 4, 0, 0]} />

@@ -1123,7 +1123,29 @@ export default function CreditCardsPage() {
                           <div className="min-w-0 space-y-0.5">
                             <div className="flex items-center gap-2 flex-wrap">
                               <span className="font-medium text-white truncate">{tx.description}</span>
-                              {tx.person && (
+                              {Array.isArray(tx.splits) && tx.splits.length > 0 ? (
+                                tx.splits.map((split: any) => {
+                                  const personName = split.person?.name || 'Pessoa';
+                                  const personColor = split.person?.color || '#8b5cf6';
+                                  return (
+                                    <span
+                                      key={split.id || split.personId}
+                                      className="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded font-medium border shrink-0"
+                                      style={{
+                                        backgroundColor: `${personColor}20`,
+                                        color: personColor,
+                                        borderColor: `${personColor}40`,
+                                      }}
+                                      title={`${personName}: ${formatCurrency(split.amount)}`}
+                                    >
+                                      <Users className="h-2.5 w-2.5" />
+                                      <span>
+                                        {personName}: {formatCurrency(split.amount)}
+                                      </span>
+                                    </span>
+                                  );
+                                })
+                              ) : tx.person ? (
                                 <span
                                   className="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded font-medium border shrink-0"
                                   style={{
@@ -1135,7 +1157,7 @@ export default function CreditCardsPage() {
                                   <User className="h-2.5 w-2.5" />
                                   <span>{tx.person.name}</span>
                                 </span>
-                              )}
+                              ) : null}
                               {tx.totalInstallments && tx.totalInstallments > 1 && (
                                 <span className="text-[9px] bg-slate-800 text-slate-400 px-1 py-0.5 rounded border border-slate-700 shrink-0">
                                   {tx.installmentNumber}/{tx.totalInstallments}

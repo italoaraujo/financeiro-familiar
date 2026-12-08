@@ -25,6 +25,13 @@ export class AuthController {
     };
   }
 
+  @Get('privacy-info')
+  @ApiOperation({ summary: 'Obter informações públicas do controlador, DPO e retenção (LGPD)' })
+  @ApiResponse({ status: 200, description: 'Informações de privacidade retornadas com sucesso' })
+  async getPrivacyInfo() {
+    return this.authService.getPrivacyInfo();
+  }
+
   @Post('register')
   @Throttle({ default: { limit: 5, ttl: 60000 } })
   @ApiOperation({ summary: 'Cadastrar novo usuário' })

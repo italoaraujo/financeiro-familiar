@@ -4,7 +4,8 @@ import React, { useEffect, useState } from 'react';
 import AppShell from '../../components/layout/AppShell';
 import { useAuth } from '../../context/AuthContext';
 import { apiRequest } from '../../lib/api';
-import { formatCurrency } from '../../lib/formatters';
+import { formatCurrency, getLocalDateInputValue } from '../../lib/formatters';
+import { CashFlowTooltip } from '../../components/charts/CashFlowTooltip';
 import {
   Download,
   Filter,
@@ -100,7 +101,7 @@ export default function ReportsPage() {
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `relatorio-financeiro-${new Date().toISOString().split('T')[0]}.csv`;
+      a.download = `relatorio-financeiro-${getLocalDateInputValue()}.csv`;
       document.body.appendChild(a);
       a.click();
       window.URL.revokeObjectURL(url);
@@ -213,18 +214,7 @@ export default function ReportsPage() {
                   <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
                   <XAxis dataKey="month" stroke="#64748b" fontSize={11} tickLine={false} />
                   <YAxis stroke="#64748b" fontSize={11} tickLine={false} />
-                  <Tooltip
-                    cursor={false}
-                    contentStyle={{
-                      backgroundColor: '#0f172a',
-                      borderColor: '#334155',
-                      borderRadius: '12px',
-                      color: '#f8fafc',
-                    }}
-                    itemStyle={{ color: '#f8fafc', fontSize: '12px' }}
-                    labelStyle={{ color: '#94a3b8', fontSize: '12px', fontWeight: 600 }}
-                    formatter={(val: any) => [formatCurrency(val), '']}
-                  />
+                  <Tooltip cursor={false} content={<CashFlowTooltip />} />
                   <Legend wrapperStyle={{ fontSize: '12px' }} />
                   <Bar dataKey="income" name="Receitas" fill="#10b981" radius={[4, 4, 0, 0]} />
                   <Bar dataKey="expense" name="Despesas" fill="#f43f5e" radius={[4, 4, 0, 0]} />

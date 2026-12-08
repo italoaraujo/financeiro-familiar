@@ -1,4 +1,6 @@
 import {
+  Equals,
+  IsBoolean,
   IsEmail,
   IsNotEmpty,
   IsString,
@@ -81,4 +83,12 @@ export class RegisterDto {
   @Validate(IsNotEqualToUserLoginConstraint)
   @Validate(IsNotCommonPasswordConstraint)
   password: string;
+
+  @ApiProperty({
+    example: true,
+    description: 'Confirmação obrigatória de leitura e aceite da Política de Privacidade (LGPD)',
+  })
+  @IsBoolean({ message: 'Você deve aceitar a Política de Privacidade para criar sua conta' })
+  @Equals(true, { message: 'Você deve aceitar a Política de Privacidade para criar sua conta' })
+  acceptedPrivacyPolicy: boolean;
 }

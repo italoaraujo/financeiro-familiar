@@ -39,25 +39,35 @@ export class AuditLogInterceptor implements NestInterceptor {
     const ipAddress = resolvedIp ? resolvedIp.slice(0, 45) : null;
     const userAgent = request.headers?.['user-agent'] || null;
     const userId = request.user?.id || request.user?.userId || null;
-    const familyId =
+    const action = this.resolveAction(method, url);
+    const { entityName, entityId } = this.resolveEntity(url, request.params);
+    const initialFamilyId =
       request.body?.familyId ||
       request.query?.familyId ||
       request.params?.familyId ||
+      (entityName === 'Family' ? entityId : null) ||
       null;
-
-    const action = this.resolveAction(method, url);
-    const { entityName, entityId } = this.resolveEntity(url, request.params);
-    const sanitizedBody = sanitizePayload(request.body);
+    const cleanPath = url.split('?')[0];
+    const isPersonalEndpoint = /^\/?(auth|users)(\/|$)/i.test(cleanPath);
+    const sanitizedBody = sanitizePayload(request.body, {
+      redactPersonalFields: isPersonalEndpoint,
+    });
+    if (sanitizedBody && typeof sanitizedBody === 'object' && sanitizedBody.isPrivate === true) {
+      sanitizedBody.description = '[PRIVATE]';
+    }
 
     return next.handle().pipe(
-      tap(() => {
+      tap((responseData) => {
         const response = context.switchToHttp().getResponse();
         const statusCode = response?.statusCode || 200;
         const durationMs = Date.now() - startTime;
+        const resolvedFamilyId =
+          initialFamilyId ||
+          (responseData && typeof responseData === 'object' ? responseData.familyId || null : null);
 
         this.auditLogsService.createLog({
           userId,
-          familyId,
+          familyId: resolvedFamilyId,
           entityName,
           entityId,
           action,
@@ -82,7 +92,7 @@ export class AuditLogInterceptor implements NestInterceptor {
 
         this.auditLogsService.createLog({
           userId,
-          familyId,
+          familyId: initialFamilyId,
           entityName,
           entityId,
           action,

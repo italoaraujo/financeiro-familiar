@@ -35,7 +35,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     }
 
     const user = await this.usersService.findById(payload.sub);
-    if (!user) {
+    if (!user || user.anonymizedAt) {
       throw new UnauthorizedException('Usuário não encontrado ou sessão expirada');
     }
     const { passwordHash, ...result } = user;

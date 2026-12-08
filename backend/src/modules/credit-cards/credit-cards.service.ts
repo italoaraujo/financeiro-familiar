@@ -594,6 +594,14 @@ export class CreditCardsService {
             person: {
               select: { id: true, name: true, color: true, avatarUrl: true },
             },
+            splits: {
+              include: {
+                person: {
+                  select: { id: true, name: true, color: true, avatarUrl: true },
+                },
+              },
+              orderBy: { createdAt: 'asc' },
+            },
           },
           orderBy: { transactionDate: 'desc' },
         },
@@ -633,7 +641,24 @@ export class CreditCardsService {
       count: number;
     }>();
 
-    for (const tx of invoice.transactions) {
+    for (const tx of invoice.transactions as any[]) {
+      if (Array.isArray(tx.splits) && tx.splits.length > 0) {
+        for (const split of tx.splits) {
+          const key = split.personId;
+          const current = breakdownMap.get(key) || {
+            personId: split.personId,
+            name: split.person?.name || 'Pessoa removida',
+            color: split.person?.color || '#64748b',
+            totalAmount: new Prisma.Decimal(0),
+            count: 0,
+          };
+          current.totalAmount = current.totalAmount.add(new Prisma.Decimal(split.amount));
+          current.count += 1;
+          breakdownMap.set(key, current);
+        }
+        continue;
+      }
+
       const key = tx.personId || 'unassigned';
       const current = breakdownMap.get(key) || {
         personId: tx.personId,
@@ -643,7 +668,7 @@ export class CreditCardsService {
         count: 0,
       };
 
-      current.totalAmount = current.totalAmount.add(tx.amount);
+      current.totalAmount = current.totalAmount.add(new Prisma.Decimal(tx.amount));
       current.count += 1;
       breakdownMap.set(key, current);
     }
@@ -675,8 +700,20 @@ export class CreditCardsService {
       description: pt.description,
     }));
 
+    const normalizedTransactions = (invoice.transactions as any[]).map((tx) => ({
+      ...tx,
+      splits: Array.isArray(tx.splits)
+        ? tx.splits.map((s: any) => ({
+            ...s,
+            amount: Number(s.amount),
+            percentage: s.percentage != null ? Number(s.percentage) : null,
+          }))
+        : [],
+    }));
+
     return {
       ...invoice,
+      transactions: normalizedTransactions,
       remainingAmount: remainingAmount.toNumber(),
       payments,
       personBreakdown,

@@ -3,7 +3,7 @@
   "promote_threshold": 2,
   "window_days": 45,
   "quarantine_threshold": 2,
-  "next_id": 2,
+  "next_id": 3,
   "lessons": [
     {
       "id": "L-001",
@@ -22,6 +22,24 @@
       ],
       "created": "2026-11-18T01:39:23Z",
       "last_seen": "2026-11-18T01:39:23Z"
+    },
+    {
+      "id": "L-002",
+      "key": "ac_gap::assert every formatted output variant including empty fallback cells in unit tests rather than only adding them to mock fixtures",
+      "text": "Assert every formatted output variant including empty fallback cells in unit tests rather than only adding them to mock fixtures",
+      "signal": "ac_gap",
+      "scope": "reports,testing",
+      "status": "candidate",
+      "features": [
+        "divisao-compras-pessoas"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "backend/test/unit/reports.service.spec.ts:269-271 (reports,testing)"
+      ],
+      "created": "2026-12-03T20:11:15Z",
+      "last_seen": "2026-12-03T20:11:15Z"
     }
   ]
 }

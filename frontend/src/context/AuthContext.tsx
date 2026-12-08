@@ -9,6 +9,7 @@ export interface User {
   name: string;
   email: string;
   avatarUrl?: string | null;
+  privacyAcceptedAt?: string | null;
   memberships?: Array<{
     role: string;
     family: {
@@ -28,9 +29,10 @@ interface AuthContextType {
   isViewer: boolean;
   currentFamilyRole: string | null;
   login: (email: string, password: string) => Promise<void>;
-  register: (name: string, email: string, password: string) => Promise<void>;
+  register: (name: string, email: string, password: string, acceptedPrivacyPolicy: boolean) => Promise<void>;
   logout: () => void | Promise<void>;
   refreshUserData: () => Promise<void>;
+  updateUserProfile: (partial: Partial<User>) => void;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -120,16 +122,32 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const register = async (name: string, email: string, password: string) => {
+  const register = async (
+    name: string,
+    email: string,
+    password: string,
+    acceptedPrivacyPolicy: boolean,
+  ) => {
     const data = await apiRequest<{ user: User; accessToken: string }>('/auth/register', {
       method: 'POST',
-      body: JSON.stringify({ name, email, password }),
+      body: JSON.stringify({ name, email, password, acceptedPrivacyPolicy }),
     });
 
     setUser(data.user);
     setToken(data.accessToken);
     setAuthCookie('financial_token', data.accessToken);
     sessionStorage.setItem('financial_user', JSON.stringify(data.user));
+  };
+
+  const updateUserProfile = (partial: Partial<User>) => {
+    setUser((prev) => {
+      if (!prev) return prev;
+      const updated = { ...prev, ...partial };
+      try {
+        sessionStorage.setItem('financial_user', JSON.stringify(updated));
+      } catch (_) {}
+      return updated;
+    });
   };
 
   const refreshUserData = async () => {
@@ -192,6 +210,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         register,
         logout,
         refreshUserData,
+        updateUserProfile,
       }}
     >
       {children}

@@ -363,6 +363,13 @@ export class ReportsService {
         account: true,
         creditCard: true,
         user: true,
+        person: true,
+        splits: {
+          include: {
+            person: true,
+          },
+          orderBy: { createdAt: 'asc' },
+        },
         tags: {
           include: {
             tag: true,
@@ -380,6 +387,7 @@ export class ReportsService {
       { label: 'Categoria', value: 'category' },
       { label: 'Tags', value: 'tags' },
       { label: 'Conta/Cartão', value: 'paymentSource' },
+      { label: 'Pessoas / Rateio', value: 'people' },
       { label: 'Valor (R$)', value: 'amount' },
       { label: 'Status', value: 'status' },
       { label: 'Autor', value: 'author' },
@@ -392,6 +400,16 @@ export class ReportsService {
         ? ''
         : (t.tags || []).map((tt: any) => tt.tag.name).join(', ');
 
+      const peopleText =
+        Array.isArray(t.splits) && t.splits.length > 0
+          ? t.splits
+              .map(
+                (s: any) =>
+                  `${s.person?.name || 'Pessoa removida'} (R$ ${new Prisma.Decimal(s.amount).toFixed(2)})`,
+              )
+              .join('; ')
+          : t.person?.name || '';
+
       return {
         id: t.id,
         date: t.transactionDate.toISOString().split('T')[0],
@@ -400,6 +418,7 @@ export class ReportsService {
         category: isPrivateHidden ? 'Privado' : sanitizeCsvField(t.category?.name || '-'),
         tags: sanitizeCsvField(tagNames),
         paymentSource: sanitizeCsvField(t.account?.name || t.creditCard?.name || '-'),
+        people: sanitizeCsvField(peopleText),
         amount: Number(t.amount.toString()),
         status: t.status,
         author: sanitizeCsvField(t.user?.name || ''),

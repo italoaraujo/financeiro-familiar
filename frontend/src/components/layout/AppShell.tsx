@@ -5,6 +5,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '../../context/AuthContext';
+import { apiRequest } from '../../lib/api';
 import {
   LayoutDashboard,
   ArrowLeftRight,
@@ -19,6 +20,7 @@ import {
   Menu,
   X,
   Eye,
+  ShieldCheck,
 } from 'lucide-react';
 import { APP_VERSION } from '../../lib/version';
 
@@ -29,6 +31,7 @@ interface AppShellProps {
 export default function AppShell({ children }: AppShellProps) {
   const { user, selectedFamilyId, setSelectedFamilyId, logout, isLoading, isViewer } = useAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [pendingInvitesCount, setPendingInvitesCount] = useState(0);
   const pathname = usePathname();
   const router = useRouter();
 
@@ -37,6 +40,21 @@ export default function AppShell({ children }: AppShellProps) {
       router.push('/login');
     }
   }, [user, isLoading, router]);
+
+  useEffect(() => {
+    if (!user) return;
+    let active = true;
+    apiRequest<any[]>('/families/invitations/pending')
+      .then((list) => {
+        if (active && Array.isArray(list)) {
+          setPendingInvitesCount(list.length);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [user, pathname]);
 
   // Close mobile drawer whenever route changes
   useEffect(() => {
@@ -60,6 +78,7 @@ export default function AppShell({ children }: AppShellProps) {
     { name: 'Metas Financeiras', href: '/goals', icon: Target },
     { name: 'Grupo Familiar', href: '/family', icon: Users },
     { name: 'Relatórios & Exportação', href: '/reports', icon: FileSpreadsheet },
+    { name: 'Minha Conta & Privacidade', href: '/account', icon: ShieldCheck },
   ];
 
   const currentFamilyName = user.memberships?.find(
@@ -111,7 +130,12 @@ export default function AppShell({ children }: AppShellProps) {
               }`}
             >
               <Icon className={`h-4 w-4 shrink-0 ${isActive ? 'text-emerald-400' : 'text-slate-400'}`} />
-              <span className="truncate">{item.name}</span>
+              <span className="truncate flex-1">{item.name}</span>
+              {item.href === '/family' && pendingInvitesCount > 0 && (
+                <span className="px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-emerald-500 text-slate-950 shrink-0">
+                  {pendingInvitesCount}
+                </span>
+              )}
             </Link>
           );
         })}
@@ -139,7 +163,9 @@ export default function AppShell({ children }: AppShellProps) {
         </div>
 
         <div className="pt-2.5 mt-2.5 border-t border-slate-800/40 flex items-center justify-between text-[11px] text-slate-500">
-          <span>Versão</span>
+          <Link href="/privacy" className="hover:text-emerald-400 transition-colors">
+            Privacidade (LGPD)
+          </Link>
           <span className="font-mono text-slate-400 font-medium">v{APP_VERSION}</span>
         </div>
       </div>

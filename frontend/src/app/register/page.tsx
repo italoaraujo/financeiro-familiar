@@ -15,6 +15,7 @@ export default function RegisterPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [acceptedPrivacyPolicy, setAcceptedPrivacyPolicy] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [registrationEnabled, setRegistrationEnabled] = useState<boolean | null>(() => {
@@ -69,10 +70,15 @@ export default function RegisterPage() {
       return;
     }
 
+    if (!acceptedPrivacyPolicy) {
+      setError('Você deve ler e concordar com a Política de Privacidade para criar sua conta');
+      return;
+    }
+
     setLoading(true);
 
     try {
-      await register(name, email, password);
+      await register(name, email, password, acceptedPrivacyPolicy);
       router.push('/');
     } catch (err: any) {
       setError(err.message || 'Erro ao criar conta');
@@ -241,6 +247,29 @@ export default function RegisterPage() {
                       )}
                     </div>
                   )}
+                </div>
+
+                <div className="pt-1">
+                  <label className="flex items-start gap-2.5 cursor-pointer text-xs text-slate-300 leading-relaxed">
+                    <input
+                      type="checkbox"
+                      checked={acceptedPrivacyPolicy}
+                      onChange={(e) => setAcceptedPrivacyPolicy(e.target.checked)}
+                      className="mt-0.5 h-4 w-4 rounded border-slate-700 bg-slate-800 text-emerald-500 focus:ring-emerald-500 shrink-0"
+                    />
+                    <span>
+                      Li e concordo com a{' '}
+                      <Link
+                        href="/privacy"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-emerald-400 font-semibold hover:underline"
+                      >
+                        Política de Privacidade (LGPD)
+                      </Link>
+                      .
+                    </span>
+                  </label>
                 </div>
 
                 <button

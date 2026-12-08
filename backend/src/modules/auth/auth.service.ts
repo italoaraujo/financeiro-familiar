@@ -17,6 +17,24 @@ export class AuthService {
     return disableRegistration !== 'true' && disableRegistration !== '1' && disableRegistration !== 'yes';
   }
 
+  getPrivacyInfo() {
+    const controllerName =
+      (process.env.LGPD_CONTROLLER_NAME || '').trim() || 'Administrador da Instância';
+    const dpoName =
+      (process.env.LGPD_DPO_NAME || '').trim() || 'Responsável pela Instância';
+    const dpoEmail = (process.env.LGPD_DPO_EMAIL || '').trim() || null;
+    const auditRetentionDays = Number(process.env.LGPD_AUDIT_RETENTION_DAYS) || 180;
+    const softDeleteRetentionDays = Number(process.env.LGPD_SOFT_DELETE_RETENTION_DAYS) || 90;
+
+    return {
+      controllerName,
+      dpoName,
+      dpoEmail,
+      auditRetentionDays,
+      softDeleteRetentionDays,
+    };
+  }
+
   async register(dto: RegisterDto) {
     if (!this.isRegistrationEnabled()) {
       throw new ForbiddenException('O cadastro de novos usuários está desativado pelo administrador');
@@ -32,6 +50,7 @@ export class AuthService {
       name: dto.name,
       email: dto.email.toLowerCase(),
       passwordHash,
+      privacyAcceptedAt: new Date(),
     });
 
     const token = this.generateToken(user.id, user.email);
@@ -42,6 +61,7 @@ export class AuthService {
         name: user.name,
         email: user.email,
         avatarUrl: user.avatarUrl,
+        privacyAcceptedAt: user.privacyAcceptedAt,
       },
       accessToken: token,
     };
@@ -49,7 +69,7 @@ export class AuthService {
 
   async login(dto: LoginDto) {
     const user = await this.usersService.findByEmail(dto.email);
-    if (!user) {
+    if (!user || user.anonymizedAt) {
       throw new UnauthorizedException('E-mail ou senha incorretos');
     }
 

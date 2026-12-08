@@ -1,4 +1,4 @@
-import { sanitizePayload } from '../../src/common/utils/sanitizer.util';
+import { maskEmail, sanitizePayload } from '../../src/common/utils/sanitizer.util';
 
 describe('SanitizerUtil - sanitizePayload', () => {
   it('deve retornar tipos primitivos sem alteração', () => {
@@ -22,7 +22,7 @@ describe('SanitizerUtil - sanitizePayload', () => {
     const result = sanitizePayload(input);
 
     expect(result.name).toBe('João Silva');
-    expect(result.email).toBe('joao@example.com');
+    expect(result.email).toBe('j***@example.com');
     expect(result.password).toBe('[REDACTED]');
     expect(result.passwordHash).toBe('[REDACTED]');
     expect(result.token).toBe('[REDACTED]');
@@ -87,5 +87,43 @@ describe('SanitizerUtil - sanitizePayload', () => {
     expect(result.Password).toBe('[REDACTED]');
     expect(result.TOKEN).toBe('[REDACTED]');
     expect(result.Authorization).toBe('[REDACTED]');
+  });
+
+  it('deve mascarar senhas de troca, notas e e-mails em qualquer nível', () => {
+    const input = {
+      email: 'maria@dominio.com.br',
+      currentPassword: 'old',
+      newPassword: 'new',
+      confirmPassword: 'new',
+      notes: 'Consulta médica particular',
+    };
+
+    const result = sanitizePayload(input);
+
+    expect(result.email).toBe('m***@dominio.com.br');
+    expect(result.currentPassword).toBe('[REDACTED]');
+    expect(result.newPassword).toBe('[REDACTED]');
+    expect(result.confirmPassword).toBe('[REDACTED]');
+    expect(result.notes).toBe('[REDACTED_NOTE]');
+  });
+
+  it('deve redigir name e avatarUrl quando redactPersonalFields for true', () => {
+    const input = {
+      name: 'Maria Silva',
+      avatarUrl: 'https://example.com/avatar.png',
+      email: 'maria@example.com',
+    };
+
+    const result = sanitizePayload(input, { redactPersonalFields: true });
+
+    expect(result.name).toBe('[REDACTED_PII]');
+    expect(result.avatarUrl).toBe('[REDACTED_PII]');
+    expect(result.email).toBe('m***@example.com');
+  });
+
+  it('deve retornar fallback seguro em maskEmail para formatos inválidos', () => {
+    expect(maskEmail('invalido')).toBe('[REDACTED_EMAIL]');
+    expect(maskEmail('@dominio.com')).toBe('[REDACTED_EMAIL]');
+    expect(maskEmail('a@b.com')).toBe('a***@b.com');
   });
 });

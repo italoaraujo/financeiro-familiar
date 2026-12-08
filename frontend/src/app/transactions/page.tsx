@@ -1,10 +1,11 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, useEffect, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import AppShell from '../../components/layout/AppShell';
 import { useAuth } from '../../context/AuthContext';
 import { apiRequest } from '../../lib/api';
-import { formatCurrency, formatDate, formatTransactionDateTime } from '../../lib/formatters';
+import { formatCurrency, formatDate, formatTransactionDateTime, getLocalDateInputValue, getLocalTimeInputValue } from '../../lib/formatters';
 import {
   Plus,
   Search,
@@ -18,14 +19,40 @@ import {
   CreditCard,
   Lock,
   User,
+  Users,
   X,
 } from 'lucide-react';
 import { Modal } from '../../components/ui/Modal';
 import { TagInput } from '../../components/ui/TagInput';
 import { AutocompleteInput, clearDescriptionCache } from '../../components/ui/AutocompleteInput';
+import {
+  DEFAULT_PERSON_SPLIT_VALUE,
+  PersonSplitSelector,
+  PersonSplitValue,
+} from '../../components/transactions/PersonSplitSelector';
 
-export default function TransactionsPage() {
+function mapSplitsForPayload(splitValue: PersonSplitValue) {
+  return splitValue.splits.map((item) => {
+    if (splitValue.splitMode === 'FIXED') {
+      return {
+        personId: item.personId,
+        amount: Number(Number(item.amount.replace(',', '.')).toFixed(2)),
+      };
+    }
+    if (splitValue.splitMode === 'PERCENTAGE') {
+      return {
+        personId: item.personId,
+        percentage: Number(Number(item.percentage.replace(',', '.')).toFixed(2)),
+      };
+    }
+    return { personId: item.personId };
+  });
+}
+
+function TransactionsContent() {
   const { user, selectedFamilyId, isViewer } = useAuth();
+  const router = useRouter();
+  const searchParams = useSearchParams();
   const [loading, setLoading] = useState(true);
   const [transactions, setTransactions] = useState<any[]>([]);
   const [meta, setMeta] = useState<any>({ total: 0, page: 1, limit: 15, totalPages: 1 });
@@ -54,14 +81,17 @@ export default function TransactionsPage() {
   // Form State
   const [amount, setAmount] = useState('');
   const [description, setDescription] = useState('');
-  const [transactionDate, setTransactionDate] = useState(new Date().toISOString().split('T')[0]);
-  const [transactionTime, setTransactionTime] = useState('');
+  const [transactionDate, setTransactionDate] = useState(() => getLocalDateInputValue());
+  const [transactionTime, setTransactionTime] = useState(() => getLocalTimeInputValue());
   const [categoryId, setCategoryId] = useState('');
   const [accountId, setAccountId] = useState('');
   const [destinationAccountId, setDestinationAccountId] = useState('');
   const [creditCardId, setCreditCardId] = useState('');
   const [totalInstallments, setTotalInstallments] = useState(1);
-  const [personId, setPersonId] = useState('');
+  const [createSplitValue, setCreateSplitValue] = useState<PersonSplitValue>(
+    DEFAULT_PERSON_SPLIT_VALUE,
+  );
+  const [isCreateSplitValid, setIsCreateSplitValid] = useState(true);
   const [tags, setTags] = useState<string[]>([]);
   const [isPrivate, setIsPrivate] = useState(false);
   const [notes, setNotes] = useState('');
@@ -72,6 +102,10 @@ export default function TransactionsPage() {
   const [editingTransaction, setEditingTransaction] = useState<any>(null);
   const [editDescription, setEditDescription] = useState('');
   const [editTags, setEditTags] = useState<string[]>([]);
+  const [editSplitValue, setEditSplitValue] = useState<PersonSplitValue>(
+    DEFAULT_PERSON_SPLIT_VALUE,
+  );
+  const [isEditSplitValid, setIsEditSplitValid] = useState(true);
   const [editSubmitting, setEditSubmitting] = useState(false);
 
   const selectedCard = cards.find((c) => c.id === creditCardId);
@@ -80,6 +114,14 @@ export default function TransactionsPage() {
     modalType === 'EXPENSE' &&
     paymentMode === 'CARD' &&
     Boolean(selectedCard && parsedAmount > Number(selectedCard.availableLimit));
+  const canSplitCreate =
+    modalType === 'EXPENSE' && Boolean(selectedFamilyId) && people.length >= 2;
+  const isCreateSplitBlocked =
+    modalType !== 'TRANSFER' &&
+    people.length > 0 &&
+    canSplitCreate &&
+    createSplitValue.mode === 'SPLIT' &&
+    !isCreateSplitValid;
 
   const loadAuxData = async () => {
     try {
@@ -132,6 +174,22 @@ export default function TransactionsPage() {
     }
   };
 
+  const openCreateModal = () => {
+    setTransactionDate(getLocalDateInputValue());
+    setTransactionTime(getLocalTimeInputValue());
+    setIsModalOpen(true);
+  };
+
+  useEffect(() => {
+    if (!user) return;
+    if (searchParams.get('new') === 'true') {
+      if (!isViewer) {
+        openCreateModal();
+      }
+      router.replace('/transactions', { scroll: false });
+    }
+  }, [user, searchParams, isViewer, router]);
+
   useEffect(() => {
     if (user) {
       loadAuxData();
@@ -150,6 +208,36 @@ export default function TransactionsPage() {
     loadTransactions();
   };
 
+  const resetCreateForm = () => {
+    setAmount('');
+    setDescription('');
+    setTransactionDate(getLocalDateInputValue());
+    setTransactionTime(getLocalTimeInputValue());
+    setNotes('');
+    setCreateSplitValue(DEFAULT_PERSON_SPLIT_VALUE);
+    setIsCreateSplitValid(true);
+    setTags([]);
+    setTotalInstallments(1);
+    setIsPrivate(false);
+  };
+
+  const closeCreateModal = () => {
+    setIsModalOpen(false);
+    resetCreateForm();
+  };
+
+  const handleModalTypeChange = (nextType: 'EXPENSE' | 'INCOME' | 'TRANSFER') => {
+    setModalType(nextType);
+    if (nextType !== 'EXPENSE') {
+      setCreateSplitValue((prev) =>
+        prev.mode === 'SPLIT'
+          ? { ...DEFAULT_PERSON_SPLIT_VALUE, personId: prev.personId }
+          : prev,
+      );
+      setIsCreateSplitValid(true);
+    }
+  };
+
   const handleCreateTransaction = async (e: React.FormEvent) => {
     e.preventDefault();
 
@@ -157,6 +245,10 @@ export default function TransactionsPage() {
       alert(
         `O valor da despesa (${formatCurrency(parsedAmount)}) excede o limite disponível do cartão (${formatCurrency(selectedCard?.availableLimit || 0)}).`,
       );
+      return;
+    }
+
+    if (isCreateSplitBlocked) {
       return;
     }
 
@@ -177,6 +269,16 @@ export default function TransactionsPage() {
           }),
         });
       } else {
+        const attributionPayload =
+          canSplitCreate && createSplitValue.mode === 'SPLIT'
+            ? {
+                splitMode: createSplitValue.splitMode,
+                splits: mapSplitsForPayload(createSplitValue),
+              }
+            : {
+                personId: createSplitValue.personId || undefined,
+              };
+
         await apiRequest('/transactions', {
           method: 'POST',
           body: JSON.stringify({
@@ -189,7 +291,7 @@ export default function TransactionsPage() {
             accountId: modalType === 'EXPENSE' && paymentMode === 'CARD' ? undefined : accountId,
             creditCardId: modalType === 'EXPENSE' && paymentMode === 'CARD' ? creditCardId : undefined,
             totalInstallments: modalType === 'EXPENSE' && paymentMode === 'CARD' ? totalInstallments : 1,
-            personId: personId || undefined,
+            ...attributionPayload,
             tags: tags.length > 0 ? tags : undefined,
             isPrivate,
             notes: notes || undefined,
@@ -199,16 +301,7 @@ export default function TransactionsPage() {
       }
 
       clearDescriptionCache();
-      setIsModalOpen(false);
-      // Reset form
-      setAmount('');
-      setDescription('');
-      setTransactionTime('');
-      setNotes('');
-      setPersonId('');
-      setTags([]);
-      setTotalInstallments(1);
-      setIsPrivate(false);
+      closeCreateModal();
       loadTransactions();
       loadAuxData();
     } catch (err: any) {
@@ -244,6 +337,26 @@ export default function TransactionsPage() {
           .filter((name: unknown): name is string => typeof name === 'string' && name.length > 0)
       : [];
     setEditTags(initialTags);
+    if (Array.isArray(tx.splits) && tx.splits.length > 0) {
+      setEditSplitValue({
+        mode: 'SPLIT',
+        personId: '',
+        splitMode: tx.splitMode || 'EQUAL',
+        splits: tx.splits.map((s: any) => ({
+          personId: s.personId,
+          amount: s.amount != null ? Number(s.amount).toFixed(2) : '',
+          percentage: s.percentage != null ? Number(s.percentage).toFixed(2) : '',
+        })),
+      });
+    } else {
+      setEditSplitValue({
+        mode: 'SINGLE',
+        personId: tx.personId || '',
+        splitMode: 'EQUAL',
+        splits: [],
+      });
+    }
+    setIsEditSplitValid(true);
     setIsEditModalOpen(true);
   };
 
@@ -252,6 +365,8 @@ export default function TransactionsPage() {
     setEditingTransaction(null);
     setEditDescription('');
     setEditTags([]);
+    setEditSplitValue(DEFAULT_PERSON_SPLIT_VALUE);
+    setIsEditSplitValid(true);
   };
 
   const handleUpdateTransaction = async (e: React.FormEvent) => {
@@ -264,6 +379,29 @@ export default function TransactionsPage() {
       return;
     }
 
+    const canEditAttribution =
+      editingTransaction.type !== 'TRANSFER' && Boolean(editingTransaction.familyId);
+    const canEditSplit =
+      canEditAttribution && editingTransaction.type === 'EXPENSE' && people.length >= 2;
+
+    if (canEditSplit && editSplitValue.mode === 'SPLIT' && !isEditSplitValid) {
+      return;
+    }
+
+    const attributionPayload = canEditAttribution
+      ? canEditSplit && editSplitValue.mode === 'SPLIT'
+        ? {
+            personId: null,
+            splitMode: editSplitValue.splitMode,
+            splits: mapSplitsForPayload(editSplitValue),
+          }
+        : {
+            personId: editSplitValue.personId || null,
+            splitMode: null,
+            splits: null,
+          }
+      : {};
+
     setEditSubmitting(true);
     try {
       await apiRequest(`/transactions/${editingTransaction.id}`, {
@@ -271,6 +409,7 @@ export default function TransactionsPage() {
         body: JSON.stringify({
           description: trimmedDescription,
           tags: editTags,
+          ...attributionPayload,
         }),
       });
 
@@ -299,7 +438,7 @@ export default function TransactionsPage() {
 
           {!isViewer && (
             <button
-              onClick={() => setIsModalOpen(true)}
+              onClick={openCreateModal}
               className="inline-flex items-center justify-center gap-2 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-slate-950 font-semibold px-4 py-2.5 rounded-xl text-xs sm:text-sm shadow-lg shadow-emerald-500/20 transition-all w-full sm:w-auto"
             >
               <Plus className="h-4 w-4 shrink-0" />
@@ -410,6 +549,68 @@ export default function TransactionsPage() {
           </form>
         </div>
 
+        {/* Filtered Person Summary Banner */}
+        {filterPersonId && meta.filteredPersonSummary && (() => {
+          const filteredPerson = people.find((p) => p.id === filterPersonId);
+          const summary = meta.filteredPersonSummary;
+          const personColor = filteredPerson?.color || '#8b5cf6';
+
+          return (
+            <div className="bg-slate-900/80 border border-slate-800 rounded-2xl p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <div
+                  className="h-9 w-9 rounded-full flex items-center justify-center font-bold text-sm shrink-0"
+                  style={{
+                    backgroundColor: `${personColor}25`,
+                    color: personColor,
+                  }}
+                >
+                  {(filteredPerson?.name || 'P').charAt(0).toUpperCase()}
+                </div>
+                <div className="min-w-0">
+                  <p className="text-xs sm:text-sm font-semibold text-white truncate">
+                    Resumo filtrado: {filteredPerson?.name || 'Pessoa selecionada'}
+                  </p>
+                  <p className="text-[11px] sm:text-xs text-slate-400">
+                    {summary.transactionCount} lançamento(s) encontrado(s) no período
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-3 sm:gap-5 text-xs">
+                {Number(summary.totalExpense || 0) > 0 && (
+                  <div>
+                    <span className="text-slate-400 block text-[10px] uppercase font-semibold">
+                      Despesas atribuídas
+                    </span>
+                    <span className="font-bold text-rose-400 text-sm">
+                      {formatCurrency(summary.totalExpense)}
+                    </span>
+                  </div>
+                )}
+                {Number(summary.totalIncome || 0) > 0 && (
+                  <div>
+                    <span className="text-slate-400 block text-[10px] uppercase font-semibold">
+                      Receitas atribuídas
+                    </span>
+                    <span className="font-bold text-emerald-400 text-sm">
+                      {formatCurrency(summary.totalIncome)}
+                    </span>
+                  </div>
+                )}
+                <div className="bg-slate-800/80 border border-slate-700/70 rounded-xl px-3 py-1.5">
+                  <span className="text-slate-400 block text-[10px] uppercase font-semibold">
+                    Total da Parte
+                  </span>
+                  <span className="font-bold text-white text-sm sm:text-base">
+                    {formatCurrency(summary.totalShare)}
+                  </span>
+                </div>
+              </div>
+            </div>
+          );
+        })()}
+
         {/* Transactions Table */}
         <div className="bg-slate-900/80 border border-slate-800 rounded-2xl overflow-hidden shadow-xl">
           <div className="overflow-x-auto w-full">
@@ -441,6 +642,10 @@ export default function TransactionsPage() {
                 ) : (
                   transactions.map((tx) => {
                     const formatted = formatTransactionDateTime(tx.transactionDate);
+                    const hasSplits = Array.isArray(tx.splits) && tx.splits.length > 0;
+                    const filteredPerson = filterPersonId
+                      ? people.find((p) => p.id === filterPersonId)
+                      : null;
                     return (
                     <tr key={tx.id} className="hover:bg-slate-800/30 transition-colors">
                       <td className="px-4 sm:px-6 py-3.5 whitespace-nowrap">
@@ -461,7 +666,15 @@ export default function TransactionsPage() {
                             </span>
                           )}
                           <span className="truncate">{tx.description}</span>
-                          {tx.person && (
+                          {hasSplits ? (
+                            <span
+                              className="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded font-medium bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 shrink-0"
+                              title={`Compra dividida entre ${tx.splits.length} pessoas`}
+                            >
+                              <Users className="h-2.5 w-2.5" />
+                              <span>Dividido</span>
+                            </span>
+                          ) : tx.person ? (
                             <span
                               className="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded font-medium border shrink-0"
                               style={{
@@ -474,13 +687,41 @@ export default function TransactionsPage() {
                               <User className="h-2.5 w-2.5" />
                               <span>{tx.person.name}</span>
                             </span>
-                          )}
+                          ) : null}
                           {tx.totalInstallments && tx.totalInstallments > 1 && (
                             <span className="text-[10px] bg-slate-800 text-slate-400 px-1.5 py-0.5 rounded border border-slate-700 shrink-0">
                               {tx.installmentNumber}/{tx.totalInstallments}
                             </span>
                           )}
                         </div>
+                        {hasSplits && (
+                          <div className="flex flex-wrap items-center gap-1 mt-1">
+                            {tx.splits.map((split: any) => {
+                              const pName = split.person?.name || 'Pessoa';
+                              const pColor = split.person?.color || '#8b5cf6';
+                              const pctSuffix =
+                                split.percentage != null
+                                  ? ` (${Number(split.percentage).toFixed(2).replace('.', ',')}%)`
+                                  : '';
+                              return (
+                                <span
+                                  key={split.id || split.personId}
+                                  className="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded font-medium border shrink-0"
+                                  style={{
+                                    backgroundColor: `${pColor}18`,
+                                    color: pColor,
+                                    borderColor: `${pColor}40`,
+                                  }}
+                                  title={`${pName}: ${formatCurrency(split.amount)}${pctSuffix}`}
+                                >
+                                  <span>
+                                    {pName}: {formatCurrency(split.amount)}
+                                  </span>
+                                </span>
+                              );
+                            })}
+                          </div>
+                        )}
                         {tx.tags && tx.tags.length > 0 && (
                           <div className="flex flex-wrap items-center gap-1 mt-1">
                             {tx.tags.map((tItem: any, idx: number) => {
@@ -548,18 +789,26 @@ export default function TransactionsPage() {
                         )}
                       </td>
                       <td className="px-4 sm:px-6 py-3.5 whitespace-nowrap font-bold">
-                        <span
-                          className={
-                            tx.type === 'INCOME'
-                              ? 'text-emerald-400'
-                              : tx.type === 'EXPENSE'
-                              ? 'text-rose-400'
-                              : 'text-blue-400'
-                          }
-                        >
-                          {tx.type === 'INCOME' ? '+' : tx.type === 'EXPENSE' ? '-' : ''}{' '}
-                          {formatCurrency(tx.amount)}
-                        </span>
+                        <div className="flex flex-col">
+                          <span
+                            className={
+                              tx.type === 'INCOME'
+                                ? 'text-emerald-400'
+                                : tx.type === 'EXPENSE'
+                                ? 'text-rose-400'
+                                : 'text-blue-400'
+                            }
+                          >
+                            {tx.type === 'INCOME' ? '+' : tx.type === 'EXPENSE' ? '-' : ''}{' '}
+                            {formatCurrency(tx.amount)}
+                          </span>
+                          {filterPersonId && hasSplits && tx.personShareAmount != null && (
+                            <span className="text-[11px] font-medium text-emerald-400 mt-0.5">
+                              Parte de {filteredPerson?.name || 'Pessoa'}:{' '}
+                              {formatCurrency(tx.personShareAmount)}
+                            </span>
+                          )}
+                        </div>
                       </td>
                       <td className="px-4 sm:px-6 py-3.5 whitespace-nowrap">
                         <span
@@ -601,13 +850,13 @@ export default function TransactionsPage() {
                                 <Pencil className="h-4 w-4 opacity-30" />
                               </button>
                             ) : (
-                              <button
-                                type="button"
-                                onClick={() => openEditModal(tx)}
-                                className="p-1.5 text-slate-500 hover:text-emerald-400 hover:bg-emerald-500/10 rounded-lg transition-colors"
-                                title="Editar descrição e tags"
-                                aria-label="Editar lançamento"
-                              >
+                                <button
+                                  type="button"
+                                  onClick={() => openEditModal(tx)}
+                                  className="p-1.5 text-slate-500 hover:text-emerald-400 hover:bg-emerald-500/10 rounded-lg transition-colors"
+                                  title="Editar lançamento"
+                                  aria-label="Editar lançamento"
+                                >
                                 <Pencil className="h-4 w-4" />
                               </button>
                             )}
@@ -672,10 +921,10 @@ export default function TransactionsPage() {
         </div>
 
         {/* Create Transaction Modal */}
-        <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)}>
+        <Modal isOpen={isModalOpen} onClose={closeCreateModal}>
           <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto p-4 sm:p-6 shadow-2xl relative my-auto">
               <button
-                onClick={() => setIsModalOpen(false)}
+                onClick={closeCreateModal}
                 className="absolute right-3.5 top-3.5 text-slate-400 hover:text-white p-1.5 rounded-lg hover:bg-slate-800 transition-colors"
                 aria-label="Fechar"
               >
@@ -688,7 +937,7 @@ export default function TransactionsPage() {
               <div className="grid grid-cols-3 gap-1.5 sm:gap-2 p-1 bg-slate-800/80 rounded-xl mb-5">
                 <button
                   type="button"
-                  onClick={() => setModalType('EXPENSE')}
+                  onClick={() => handleModalTypeChange('EXPENSE')}
                   className={`py-2 text-xs font-bold rounded-lg transition-all ${
                     modalType === 'EXPENSE'
                       ? 'bg-rose-500 text-white shadow'
@@ -699,7 +948,7 @@ export default function TransactionsPage() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setModalType('INCOME')}
+                  onClick={() => handleModalTypeChange('INCOME')}
                   className={`py-2 text-xs font-bold rounded-lg transition-all ${
                     modalType === 'INCOME'
                       ? 'bg-emerald-500 text-slate-950 shadow'
@@ -710,7 +959,7 @@ export default function TransactionsPage() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setModalType('TRANSFER')}
+                  onClick={() => handleModalTypeChange('TRANSFER')}
                   className={`py-2 text-xs font-bold rounded-lg transition-all ${
                     modalType === 'TRANSFER'
                       ? 'bg-blue-500 text-white shadow'
@@ -970,28 +1219,21 @@ export default function TransactionsPage() {
                   </div>
                 )}
 
-                {/* Person Attribution */}
+                {/* Person Attribution & Split */}
                 {people.length > 0 && modalType !== 'TRANSFER' && (
-                  <div className="pt-1">
-                    <label className="block text-xs font-semibold uppercase text-slate-400 mb-1">
-                      Quem realizou? (Pessoa da Família)
-                    </label>
-                    <select
-                      value={personId}
-                      onChange={(e) => setPersonId(e.target.value)}
-                      className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2 text-xs sm:text-sm text-white focus:outline-none focus:ring-2 focus:ring-purple-500 cursor-pointer"
-                    >
-                      <option value="">Nenhum / Não atribuído (Titular)</option>
-                      {people.map((p) => (
-                        <option key={p.id} value={p.id}>
-                          {p.name} {p.userId ? '(Membro)' : '(Sem login)'}
-                        </option>
-                      ))}
-                    </select>
-                    <p className="text-[11px] text-slate-500 mt-1">
-                      Identifique quem usou o cartão emprestado ou realizou esta despesa/receita.
-                    </p>
-                  </div>
+                  <PersonSplitSelector
+                    people={people}
+                    totalAmount={parsedAmount}
+                    allowSplit={canSplitCreate}
+                    value={createSplitValue}
+                    onChange={setCreateSplitValue}
+                    onValidationChange={(valid) => setIsCreateSplitValid(valid)}
+                    amountHint={
+                      modalType === 'EXPENSE' && paymentMode === 'CARD' && totalInstallments > 1
+                        ? `Compra em ${totalInstallments}x: os valores do rateio serão distribuídos proporcionalmente entre todas as parcelas.`
+                        : undefined
+                    }
+                  />
                 )}
 
                 {/* Privacy toggle */}
@@ -1010,7 +1252,7 @@ export default function TransactionsPage() {
                 {/* Submit button */}
                 <button
                   type="submit"
-                  disabled={submitting || isCardOverLimit}
+                  disabled={submitting || isCardOverLimit || isCreateSplitBlocked}
                   className="w-full mt-4 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-slate-950 font-bold py-2.5 sm:py-3 px-4 rounded-xl shadow-lg shadow-emerald-500/20 transition-all disabled:opacity-50 disabled:cursor-not-allowed text-xs sm:text-sm"
                 >
                   {isCardOverLimit
@@ -1023,7 +1265,7 @@ export default function TransactionsPage() {
             </div>
         </Modal>
 
-        {/* Edit Transaction Modal (Only Description and Tags Editable) */}
+        {/* Edit Transaction Modal */}
         <Modal
           isOpen={isEditModalOpen && !!editingTransaction}
           onClose={closeEditModal}
@@ -1053,6 +1295,12 @@ export default function TransactionsPage() {
             const hasInstallments =
               Boolean(editingTransaction.installmentGroupId) ||
               (editingTransaction.totalInstallments && editingTransaction.totalInstallments > 1);
+            const canEditAttribution =
+              editingTransaction.type !== 'TRANSFER' && Boolean(editingTransaction.familyId);
+            const canEditSplit =
+              canEditAttribution && editingTransaction.type === 'EXPENSE' && people.length >= 2;
+            const isEditSplitBlocked =
+              canEditSplit && editSplitValue.mode === 'SPLIT' && !isEditSplitValid;
 
             return (
               <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto p-4 sm:p-6 shadow-2xl relative my-auto">
@@ -1071,7 +1319,19 @@ export default function TransactionsPage() {
                   <p className="text-[11px] sm:text-xs text-amber-400/90 flex items-start gap-1.5">
                     <AlertCircle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
                     <span>
-                      Apenas <strong>Descrição</strong> e <strong>Tags</strong> podem ser editadas. Os demais campos são imutáveis para preservar os saldos e faturas.
+                      {canEditAttribution ? (
+                        <>
+                          Apenas <strong>Descrição</strong>, <strong>Tags</strong> e{' '}
+                          <strong>Pessoa / Divisão</strong> podem ser editadas. Os demais campos são
+                          imutáveis para preservar os saldos e faturas.
+                        </>
+                      ) : (
+                        <>
+                          Apenas <strong>Descrição</strong> e <strong>Tags</strong> podem ser
+                          editadas. Os demais campos são imutáveis para preservar os saldos e
+                          faturas.
+                        </>
+                      )}
                     </span>
                   </p>
                   {hasInstallments && (
@@ -1111,6 +1371,23 @@ export default function TransactionsPage() {
                       placeholder="Adicionar ou remover tags (ex: #viagem, #festa)..."
                     />
                   </div>
+
+                  {/* Editable: Person / Split */}
+                  {canEditAttribution && (people.length > 0 || editingTransaction.person || (editingTransaction.splits?.length > 0)) && (
+                    <PersonSplitSelector
+                      people={people}
+                      totalAmount={Number(editingTransaction.amount) || 0}
+                      allowSplit={canEditSplit}
+                      value={editSplitValue}
+                      onChange={setEditSplitValue}
+                      onValidationChange={(valid) => setIsEditSplitValid(valid)}
+                      amountHint={
+                        hasInstallments
+                          ? 'As alterações de pessoa ou rateio serão propagadas para todas as parcelas ativas. No modo Por Valor (R$), os valores referem-se a esta parcela (outras parcelas com diferença de centavos serão ajustadas proporcionalmente).'
+                          : undefined
+                      }
+                    />
+                  )}
 
                   {/* Immutable fields */}
                   <div className="pt-2 border-t border-slate-800 space-y-3">
@@ -1216,26 +1493,6 @@ export default function TransactionsPage() {
                       </div>
                     </div>
 
-                    {(people.length > 0 || editingTransaction.person) && (
-                      <div>
-                        <div className="flex items-center justify-between mb-1">
-                          <label className="text-xs font-semibold uppercase text-slate-400">
-                            Pessoa Responsável
-                          </label>
-                          <span className="text-[10px] font-semibold uppercase tracking-wider bg-slate-700/80 text-slate-400 px-1.5 py-0.5 rounded">
-                            Imutável
-                          </span>
-                        </div>
-                        <input
-                          type="text"
-                          value={editingTransaction.person?.name || 'Nenhum / Não atribuído (Titular)'}
-                          disabled
-                          readOnly
-                          className="w-full bg-slate-800/60 border border-slate-700/80 rounded-xl px-3.5 py-2 text-xs sm:text-sm text-slate-400 cursor-not-allowed"
-                        />
-                      </div>
-                    )}
-
                     <div className="flex items-center justify-between pt-1">
                       <label className="flex items-center gap-2 text-xs text-slate-500 cursor-not-allowed">
                         <input
@@ -1262,7 +1519,7 @@ export default function TransactionsPage() {
                     </button>
                     <button
                       type="submit"
-                      disabled={editSubmitting}
+                      disabled={editSubmitting || isEditSplitBlocked}
                       className="w-2/3 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-slate-950 font-bold py-2.5 sm:py-3 px-4 rounded-xl shadow-lg shadow-emerald-500/20 transition-all disabled:opacity-50 disabled:cursor-not-allowed text-xs sm:text-sm"
                     >
                       {editSubmitting ? 'Salvando...' : 'Salvar Alterações'}
@@ -1275,5 +1532,13 @@ export default function TransactionsPage() {
         </Modal>
       </div>
     </AppShell>
+  );
+}
+
+export default function TransactionsPage() {
+  return (
+    <Suspense fallback={null}>
+      <TransactionsContent />
+    </Suspense>
   );
 }

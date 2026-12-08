@@ -40,8 +40,12 @@ export async function apiRequest<T = any>(endpoint: string, options: RequestOpti
   });
 
   if (response.status === 401 && typeof window !== 'undefined') {
-    // Se não estiver na página de login, pode redirecionar ou limpar token
-    if (!window.location.pathname.includes('/login') && !window.location.pathname.includes('/register')) {
+    // Se não estiver em rota pública, redireciona e limpa sessão
+    if (
+      !window.location.pathname.includes('/login') &&
+      !window.location.pathname.includes('/register') &&
+      !window.location.pathname.includes('/privacy')
+    ) {
       removeAuthCookie('financial_token');
       sessionStorage.removeItem('financial_token');
       sessionStorage.removeItem('financial_user');
