@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import AppShell from '../../components/layout/AppShell';
 import { useAuth } from '../../context/AuthContext';
 import { apiRequest } from '../../lib/api';
-import { formatCurrency, formatDate } from '../../lib/formatters';
+import { formatCurrency, formatDate, getLocalDateInputValue } from '../../lib/formatters';
 import {
   Plus,
   PiggyBank,
@@ -51,12 +51,12 @@ export default function GoalsPage() {
 
   // Deposit Form
   const [depositAmount, setDepositAmount] = useState('');
-  const [depositDate, setDepositDate] = useState(new Date().toISOString().split('T')[0]);
+  const [depositDate, setDepositDate] = useState(() => getLocalDateInputValue());
   const [depositNotes, setDepositNotes] = useState('');
 
   // Withdraw Form
   const [withdrawAmount, setWithdrawAmount] = useState('');
-  const [withdrawDate, setWithdrawDate] = useState(new Date().toISOString().split('T')[0]);
+  const [withdrawDate, setWithdrawDate] = useState(() => getLocalDateInputValue());
   const [withdrawNotes, setWithdrawNotes] = useState('');
 
   const [submitting, setSubmitting] = useState(false);

@@ -58,6 +58,7 @@ describe('AuditLogsController', () => {
       expect(result.data).toHaveLength(1);
       expect(auditLogsService.findAll).toHaveBeenCalledWith(
         expect.objectContaining({ familyId: 'family-1' }),
+        'user-owner',
       );
     });
 
@@ -71,6 +72,7 @@ describe('AuditLogsController', () => {
       expect(result.data).toHaveLength(1);
       expect(auditLogsService.findAll).toHaveBeenCalledWith(
         expect.objectContaining({ familyId: 'family-1' }),
+        'user-admin',
       );
     });
 
@@ -97,6 +99,7 @@ describe('AuditLogsController', () => {
 
       expect(auditLogsService.findAll).toHaveBeenCalledWith(
         expect.objectContaining({ userId: 'user-normal' }),
+        'user-normal',
       );
     });
   });
@@ -125,6 +128,15 @@ describe('AuditLogsController', () => {
     it('deve lançar ForbiddenException ao tentar consultar log de outro usuário sem permissão', async () => {
       const otherUserLog = { ...mockLog, familyId: null, userId: 'other-user' };
       auditLogsService.findById.mockResolvedValue(otherUserLog);
+
+      await expect(
+        controller.findById('user-unauthorized', 'log-1'),
+      ).rejects.toThrow(ForbiddenException);
+    });
+
+    it('deve lançar ForbiddenException ao tentar consultar log sem familyId e sem userId', async () => {
+      const unownedLog = { ...mockLog, familyId: null, userId: null };
+      auditLogsService.findById.mockResolvedValue(unownedLog);
 
       await expect(
         controller.findById('user-unauthorized', 'log-1'),

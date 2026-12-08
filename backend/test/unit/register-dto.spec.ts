@@ -8,6 +8,7 @@ describe('RegisterDto Password Policy Validation (PWD-01 to PWD-09)', () => {
       name: 'Maria Silva',
       email: 'maria@email.com',
       password: 'StrongPassword@123',
+      acceptedPrivacyPolicy: true,
       ...overrides,
     });
   }
@@ -216,6 +217,22 @@ describe('RegisterDto Password Policy Validation (PWD-01 to PWD-09)', () => {
       const emailError = errors.find((e) => e.property === 'email');
       expect(emailError).toBeDefined();
       expect(emailError?.constraints?.isEmail).toBe('E-mail inválido');
+    });
+
+    it('should fail when acceptedPrivacyPolicy is false or omitted', async () => {
+      const dtoFalse = createDto({ acceptedPrivacyPolicy: false });
+      const errorsFalse = await validate(dtoFalse);
+      const errFalse = errorsFalse.find((e) => e.property === 'acceptedPrivacyPolicy');
+      expect(errFalse).toBeDefined();
+
+      const dtoMissing = plainToInstance(RegisterDto, {
+        name: 'Maria Silva',
+        email: 'maria@email.com',
+        password: 'StrongPassword@123',
+      });
+      const errorsMissing = await validate(dtoMissing);
+      const errMissing = errorsMissing.find((e) => e.property === 'acceptedPrivacyPolicy');
+      expect(errMissing).toBeDefined();
     });
   });
 });
