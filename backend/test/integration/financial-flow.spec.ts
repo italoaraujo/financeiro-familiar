@@ -22,7 +22,7 @@ describe('Financial Flow Core Domain Integration (e2e)', () => {
     expect(finalDestination.toString()).toBe('386.25');
   });
 
-  it('should calculate installment splits with exact cent rounding on last installment', () => {
+  it('should calculate installment splits with exact cent rounding on first installment', () => {
     const totalAmount = new Prisma.Decimal('100.00');
     const totalInstallments = 3;
 
@@ -30,11 +30,11 @@ describe('Financial Flow Core Domain Integration (e2e)', () => {
       .dividedBy(totalInstallments)
       .toDecimalPlaces(2, Prisma.Decimal.ROUND_DOWN);
     const accumulated = baseInstallment.times(totalInstallments - 1);
-    const lastInstallment = totalAmount.minus(accumulated);
+    const firstInstallment = totalAmount.minus(accumulated);
 
     expect(baseInstallment.toString()).toBe('33.33');
-    expect(lastInstallment.toString()).toBe('33.34');
-    expect(baseInstallment.times(2).add(lastInstallment).toFixed(2)).toBe('100.00');
+    expect(firstInstallment.toString()).toBe('33.34');
+    expect(firstInstallment.add(baseInstallment.times(2)).toFixed(2)).toBe('100.00');
   });
 
   it('should evaluate budget alert thresholds correctly (80% and 100%)', () => {

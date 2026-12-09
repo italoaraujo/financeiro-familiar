@@ -190,10 +190,10 @@ export class TransactionsService {
         const installmentGroupId = randomUUID();
         const baseInstallmentValue = totalAmount.dividedBy(totalInstallments).toDecimalPlaces(2, Prisma.Decimal.ROUND_DOWN);
         const accumulated = baseInstallmentValue.times(totalInstallments - 1);
-        const lastInstallmentValue = totalAmount.minus(accumulated);
+        const firstInstallmentValue = totalAmount.minus(accumulated);
 
         const installmentAmounts = Array.from({ length: totalInstallments }, (_, idx) =>
-          idx === totalInstallments - 1 ? lastInstallmentValue : baseInstallmentValue,
+          idx === 0 ? firstInstallmentValue : baseInstallmentValue,
         );
         const perInstallmentSplits = calculatedSplits
           ? allocateSplitsAcrossInstallments(installmentAmounts, calculatedSplits)
