@@ -216,7 +216,7 @@ describe('TransactionsService', () => {
   });
 
   describe('installment purchases on card', () => {
-    it('should create N installments across invoices with exact cent rounding', async () => {
+    it('should create N installments across invoices with exact cent rounding on first installment', async () => {
       creditCardsService.determineInvoiceForDate.mockResolvedValue({ id: 'inv-month' });
       prisma.transaction.create.mockResolvedValue({ id: 'tx-inst-1' });
 
@@ -231,6 +231,33 @@ describe('TransactionsService', () => {
       });
 
       expect(prisma.transaction.create).toHaveBeenCalledTimes(3);
+      expect(prisma.transaction.create).toHaveBeenNthCalledWith(
+        1,
+        expect.objectContaining({
+          data: expect.objectContaining({
+            installmentNumber: 1,
+            amount: new Prisma.Decimal('33.34'),
+          }),
+        }),
+      );
+      expect(prisma.transaction.create).toHaveBeenNthCalledWith(
+        2,
+        expect.objectContaining({
+          data: expect.objectContaining({
+            installmentNumber: 2,
+            amount: new Prisma.Decimal('33.33'),
+          }),
+        }),
+      );
+      expect(prisma.transaction.create).toHaveBeenNthCalledWith(
+        3,
+        expect.objectContaining({
+          data: expect.objectContaining({
+            installmentNumber: 3,
+            amount: new Prisma.Decimal('33.33'),
+          }),
+        }),
+      );
       expect(prisma.creditCardInvoice.update).toHaveBeenCalledTimes(3);
     });
 
@@ -2049,6 +2076,67 @@ describe('TransactionsService', () => {
             amount: new Prisma.Decimal('40.00'),
             percentage: new Prisma.Decimal('40.00'),
           },
+        ],
+      });
+    });
+
+    it('should place extra rounding cent on first installment when allocating splits across 5x installments', async () => {
+      prisma.person.findMany.mockResolvedValue([
+        { id: p1, familyId: 'fam-1', deletedAt: null },
+        { id: p2, familyId: 'fam-1', deletedAt: null },
+      ]);
+      prisma.transaction.create
+        .mockResolvedValueOnce({ id: 'tx-p1' })
+        .mockResolvedValueOnce({ id: 'tx-p2' })
+        .mockResolvedValueOnce({ id: 'tx-p3' })
+        .mockResolvedValueOnce({ id: 'tx-p4' })
+        .mockResolvedValueOnce({ id: 'tx-p5' });
+
+      await service.create('user-1', {
+        type: TransactionType.EXPENSE,
+        amount: 459.96,
+        totalInstallments: 5,
+        description: 'Sapataria',
+        transactionDate: '2026-11-12',
+        categoryId: 'cat-1',
+        creditCardId: 'card-1',
+        familyId: 'fam-1',
+        splitMode: SplitMode.FIXED,
+        splits: [
+          { personId: p1, amount: 359.96 },
+          { personId: p2, amount: 100.0 },
+        ],
+      });
+
+      expect(prisma.transactionSplit.createMany).toHaveBeenCalledTimes(5);
+      // 1/5 receives the extra cent: 92.00 = 72.00 + 20.00
+      expect(prisma.transactionSplit.createMany).toHaveBeenNthCalledWith(1, {
+        data: [
+          expect.objectContaining({
+            transactionId: 'tx-p1',
+            personId: p1,
+            amount: new Prisma.Decimal('72.00'),
+          }),
+          expect.objectContaining({
+            transactionId: 'tx-p1',
+            personId: p2,
+            amount: new Prisma.Decimal('20.00'),
+          }),
+        ],
+      });
+      // 5/5 receives base amount: 91.99 = 71.99 + 20.00
+      expect(prisma.transactionSplit.createMany).toHaveBeenNthCalledWith(5, {
+        data: [
+          expect.objectContaining({
+            transactionId: 'tx-p5',
+            personId: p1,
+            amount: new Prisma.Decimal('71.99'),
+          }),
+          expect.objectContaining({
+            transactionId: 'tx-p5',
+            personId: p2,
+            amount: new Prisma.Decimal('20.00'),
+          }),
         ],
       });
     });
