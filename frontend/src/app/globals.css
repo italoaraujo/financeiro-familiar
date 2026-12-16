@@ -28,28 +28,44 @@ body {
   width: 100%;
 }
 
-/* Custom sleek scrollbar for horizontal responsive containers */
-.overflow-x-auto::-webkit-scrollbar,
-.overflow-y-auto::-webkit-scrollbar {
-  height: 6px;
-  width: 6px;
+/* Custom sleek scrollbar for horizontal and vertical responsive containers */
+.overflow-x-auto,
+.overflow-y-auto {
+  --scrollbar-thumb: rgba(51, 65, 85, 0.8);
+  --scrollbar-track: rgba(15, 23, 42, 0.6);
+
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+  scrollbar-width: thin;
 }
 
-.overflow-x-auto::-webkit-scrollbar-track,
-.overflow-y-auto::-webkit-scrollbar-track {
-  background: rgba(15, 23, 42, 0.6);
-  border-radius: 9999px;
-}
+@supports not (scrollbar-color: auto) {
+  .overflow-x-auto,
+  .overflow-y-auto {
+    scrollbar-width: auto;
+  }
 
-.overflow-x-auto::-webkit-scrollbar-thumb,
-.overflow-y-auto::-webkit-scrollbar-thumb {
-  background: rgba(51, 65, 85, 0.8);
-  border-radius: 9999px;
-}
+  .overflow-x-auto::-webkit-scrollbar,
+  .overflow-y-auto::-webkit-scrollbar {
+    height: 6px;
+    width: 6px;
+  }
 
-.overflow-x-auto::-webkit-scrollbar-thumb:hover,
-.overflow-y-auto::-webkit-scrollbar-thumb:hover {
-  background: rgba(16, 185, 129, 0.6);
+  .overflow-x-auto::-webkit-scrollbar-track,
+  .overflow-y-auto::-webkit-scrollbar-track {
+    background: var(--scrollbar-track);
+    border-radius: 9999px;
+  }
+
+  .overflow-x-auto::-webkit-scrollbar-thumb,
+  .overflow-y-auto::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb);
+    border-radius: 9999px;
+  }
+
+  .overflow-x-auto::-webkit-scrollbar-thumb:hover,
+  .overflow-y-auto::-webkit-scrollbar-thumb:hover {
+    background: rgba(16, 185, 129, 0.6);
+  }
 }
 
 /* Previne zoom automático indesejado no iOS Safari ao focar campos */
