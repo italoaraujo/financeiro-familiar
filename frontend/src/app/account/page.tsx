@@ -323,11 +323,14 @@ export default function AccountPrivacyPage() {
 
               {isEmailChanged && (
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-amber-400 mb-1">
+                  <label htmlFor="account-email-password" className="block text-xs font-semibold uppercase tracking-wider text-amber-400 mb-1">
                     Senha Atual (obrigatória para trocar o e-mail)
                   </label>
                   <input
+                    id="account-email-password"
+                    name="emailPassword"
                     type="password"
+                    autoComplete="current-password"
                     required
                     value={emailPassword}
                     onChange={(e) => setEmailPassword(e.target.value)}
@@ -373,11 +376,14 @@ export default function AccountPrivacyPage() {
 
             <form onSubmit={handleChangePassword} className="space-y-3.5">
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">
+                <label htmlFor="account-current-password" className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">
                   Senha Atual
                 </label>
                 <input
+                  id="account-current-password"
+                  name="currentPassword"
                   type="password"
+                  autoComplete="current-password"
                   required
                   value={currentPassword}
                   onChange={(e) => setCurrentPassword(e.target.value)}
@@ -386,11 +392,14 @@ export default function AccountPrivacyPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">
+                <label htmlFor="account-new-password" className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">
                   Nova Senha
                 </label>
                 <input
+                  id="account-new-password"
+                  name="newPassword"
                   type="password"
+                  autoComplete="new-password"
                   required
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
@@ -416,11 +425,14 @@ export default function AccountPrivacyPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">
+                <label htmlFor="account-confirm-new-password" className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">
                   Confirmar Nova Senha
                 </label>
                 <input
+                  id="account-confirm-new-password"
+                  name="confirmNewPassword"
                   type="password"
+                  autoComplete="new-password"
                   required
                   value={confirmNewPassword}
                   onChange={(e) => setConfirmNewPassword(e.target.value)}
@@ -614,11 +626,14 @@ export default function AccountPrivacyPage() {
 
             <form onSubmit={handleDeleteAccount} className="space-y-3.5">
               <div>
-                <label className="block text-xs font-semibold uppercase text-slate-400 mb-1">
+                <label htmlFor="account-delete-password" className="block text-xs font-semibold uppercase text-slate-400 mb-1">
                   Senha Atual *
                 </label>
                 <input
+                  id="account-delete-password"
+                  name="deletePassword"
                   type="password"
+                  autoComplete="current-password"
                   required
                   value={deletePassword}
                   onChange={(e) => setDeletePassword(e.target.value)}

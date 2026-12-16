@@ -1134,11 +1134,14 @@ export default function FamilyPage() {
 
             <form onSubmit={handleDeleteFamily} className="space-y-3.5">
               <div>
-                <label className="block text-xs font-semibold uppercase text-slate-400 mb-1">
+                <label htmlFor="family-delete-password" className="block text-xs font-semibold uppercase text-slate-400 mb-1">
                   Senha Atual *
                 </label>
                 <input
+                  id="family-delete-password"
+                  name="deleteFamilyPassword"
                   type="password"
+                  autoComplete="current-password"
                   required
                   value={deleteFamilyPassword}
                   onChange={(e) => setDeleteFamilyPassword(e.target.value)}
