@@ -148,8 +148,8 @@ T11 -> T12 -> T13
 **Requirement**: MCP-05
 
 **Done when**:
-- [ ] All 4 routes implemented and rate-limited on `POST /mcp/tokens`
-- [ ] `backend/test/unit/mcp-tokens.controller.spec.ts` passes
+- [x] All 4 routes implemented and rate-limited on `POST /mcp/tokens`
+- [x] `backend/test/unit/mcp-tokens.controller.spec.ts` passes
 
 **Tests**: unit
 **Gate**: quick
