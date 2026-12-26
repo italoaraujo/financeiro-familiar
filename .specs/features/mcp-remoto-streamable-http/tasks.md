@@ -131,8 +131,8 @@ T11 -> T12 -> T13
 **Requirement**: MCP-04
 
 **Done when**:
-- [ ] `CreateMcpTokenDto` validates name, permission, scopeMode, familyId, and expiresInDays
-- [ ] `McpTokensService` passes all happy, boundary (20 tokens), expired, revoked, anonymized, removed-member, and BOLA unit tests in `backend/test/unit/mcp-tokens.service.spec.ts`
+- [x] `CreateMcpTokenDto` validates name, permission, scopeMode, familyId, and expiresInDays
+- [x] `McpTokensService` passes all happy, boundary (20 tokens), expired, revoked, anonymized, removed-member, and BOLA unit tests in `backend/test/unit/mcp-tokens.service.spec.ts`
 
 **Tests**: unit
 **Gate**: quick
