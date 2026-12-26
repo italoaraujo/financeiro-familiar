@@ -176,8 +176,8 @@ Every ambiguity is resolved or recorded here - nothing is left silently unclear.
 | MCP-03 | P1: Autenticação e Tokens PAT (LGPD) | Phase 1 | Verified |
 | MCP-04 | P1: Autenticação e Tokens PAT | Phase 2 | Verified |
 | MCP-05 | P1: Autenticação e Tokens PAT | Phase 2 | Verified |
-| MCP-06 | P1: Autenticação e Segurança de Origem | Phase 2 | Pending |
-| MCP-07 | P1: Tools de Leitura e Contexto | Phase 2 | Pending |
+| MCP-06 | P1: Autenticação e Segurança de Origem | Phase 2 | Verified |
+| MCP-07 | P1: Tools de Leitura e Contexto | Phase 2 | Verified |
 | MCP-08 | P2: Auditoria MCP | Phase 2 | Pending |
 | MCP-09 | P1: Tools de Leitura (12 Tools) | Phase 3 | Pending |
 | MCP-10 | P2: Tools de Escrita Controlada (4 Tools) | Phase 3 | Pending |

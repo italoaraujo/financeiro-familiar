@@ -165,11 +165,11 @@ T11 -> T12 -> T13
 **Requirement**: MCP-06, MCP-07
 
 **Done when**:
-- [ ] Disabled MCP returns 503 JSON-RPC error
-- [ ] Invalid `Origin` returns 403; missing `Origin` passes
-- [ ] Invalid/missing/revoked/expired token returns 401 with `WWW-Authenticate: Bearer realm="mcp"`
-- [ ] `McpContextValidator` enforces `ALL`/`PERSONAL`/`FAMILY` and `READ_WRITE`
-- [ ] `backend/test/unit/mcp-guards.spec.ts` passes
+- [x] Disabled MCP returns 503 JSON-RPC error
+- [x] Invalid `Origin` returns 403; missing `Origin` passes
+- [x] Invalid/missing/revoked/expired token returns 401 with `WWW-Authenticate: Bearer realm="mcp"`
+- [x] `McpContextValidator` enforces `ALL`/`PERSONAL`/`FAMILY` and `READ_WRITE`
+- [x] `backend/test/unit/mcp-guards.spec.ts` passes
 
 **Tests**: unit
 **Gate**: quick
