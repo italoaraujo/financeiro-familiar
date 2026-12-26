@@ -274,14 +274,22 @@
 - **Date**: 2026-12-04
 - **Status**: active
 
+### AD-035
+- **Decision**: Integrar o servidor MCP Remoto diretamente ao backend NestJS (`McpModule` em `/mcp`) usando transporte Streamable HTTP em modo stateless (`StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true })`, `McpServer` novo por requisição, `GET`/`DELETE` retornando `405 Allow: POST`), autenticação via Personal Access Tokens (`McpApiKey`, formato `fm_<64 hex>`, persistindo apenas SHA-256 `tokenHash` e `tokenPrefix`), permissões `READ`/`READ_WRITE`, escopo `ALL`/`PERSONAL`/`FAMILY`, proteção DNS rebinding por validação de `Origin` quando presente, feature flag `MCP_ENABLED=true` por padrão, auditoria no nível MCP (`McpAuditService` + bypass seletivo de `/mcp` no `AuditLogInterceptor`) e gestão self-service em `/account`.
+- **Reason**: Permite integração segura de clientes MCP remotos (Antigravity, Claude Code, Cursor, VS Code, scripts) reutilizando integralmente Services, transações ACID, RBAC (`VIEWER`), soft delete e conformidade LGPD sem introduzir novo serviço ou estado compartilhado entre requisições.
+- **Trade-off**: Clientes web que exigem OAuth 2.1 + DCR (ex.: conectores nativos Claude.ai/ChatGPT) não são atendidos diretamente por PATs e ficam registrados para evolução futura.
+- **Scope**: `backend/prisma/schema.prisma`, `backend/src/modules/mcp/`, `backend/src/common/utils/mcp.util.ts`, `backend/src/common/interceptors/audit-log.interceptor.ts`, `backend/src/modules/users/users.service.ts`, `frontend/src/components/account/McpTokensSection.tsx`, `frontend/src/app/account/page.tsx`, `.env.example`, `docker-compose.yml`, `README.md`, `docs/SECURITY_SECRETS_GUIDE.md`.
+- **Date**: 2026-12-26
+- **Status**: active
+
 ## Current Execution State
 
-- **Active Feature**: `adequacao-lgpd`
-- **Total Tasks**: 14
-- **Completed Tasks**: 14 / 14 (100%)
-- **Status**: **COMPLETE**
-- **Build Status**: Backend `prisma validate` e `npm run build` limpos; suíte Jest aprovada (38 suites, 506/506 testes, +59 novos); Frontend `npm run lint` (0 erros) e `npm run build` Next.js 16.3.8 Turbopack limpos (15 páginas)
-- **Gates Verified**: `validate_spec.py --strict` (0 errors, 0 warnings), `validate_tasks.py` (0 errors), `validate_state.py` (0 errors), Discrimination Sensor (6/6 killed)
+- **Active Feature**: `mcp-remoto-streamable-http`
+- **Total Tasks**: 13
+- **Completed Tasks**: 0 / 13 (0%)
+- **Status**: **IN PROGRESS**
+- **Build Status**: Planejamento aprovado; artefatos TLC em criação
+- **Gates Verified**: Pendente validação inicial de spec e tasks
 
 ## Handoff
 
