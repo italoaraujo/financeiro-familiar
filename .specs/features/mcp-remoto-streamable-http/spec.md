@@ -171,7 +171,7 @@ Every ambiguity is resolved or recorded here - nothing is left silently unclear.
 
 | Requirement ID | Story | Phase | Status |
 | --- | --- | --- | --- |
-| MCP-01 | P1: Transporte MCP Remoto Stateless | Phase 1 | Pending |
+| MCP-01 | P1: Transporte MCP Remoto Stateless | Phase 1 | Verified |
 | MCP-02 | P1: Autenticação e Tokens PAT | Phase 1 | Pending |
 | MCP-03 | P1: Autenticação e Tokens PAT (LGPD) | Phase 1 | Pending |
 | MCP-04 | P1: Autenticação e Tokens PAT | Phase 2 | Pending |

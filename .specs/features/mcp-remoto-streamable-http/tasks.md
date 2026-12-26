@@ -76,10 +76,10 @@ T11 -> T12 -> T13
 **Requirement**: MCP-01
 
 **Done when**:
-- [ ] `@modelcontextprotocol/sdk` and `zod` installed and resolvable by both `nest build` and `jest`
-- [ ] `isMcpEnabled` returns `true` by default and `false` for `'false'`, `'0'`, `'no'`, `'off'`
-- [ ] `backend/test/unit/mcp.util.spec.ts` passes
-- [ ] `cd backend && npx jest test/unit/mcp.util.spec.ts && npm run build` exits 0
+- [x] `@modelcontextprotocol/sdk` and `zod` installed and resolvable by both `nest build` and `jest`
+- [x] `isMcpEnabled` returns `true` by default and `false` for `'false'`, `'0'`, `'no'`, `'off'`
+- [x] `backend/test/unit/mcp.util.spec.ts` passes
+- [x] `cd backend && npx jest test/unit/mcp.util.spec.ts && npm run build` exits 0
 
 **Tests**: unit
 **Gate**: quick
