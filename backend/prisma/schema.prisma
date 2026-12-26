@@ -99,6 +99,7 @@ model User {
   tags                Tag[]
   favoriteAccounts    UserFavoriteAccount[]
   favoriteCreditCards UserFavoriteCreditCard[]
+  mcpApiKeys          McpApiKey[]
 
   @@map("users")
 }
@@ -124,6 +125,7 @@ model Family {
   people       Person[]
   auditLogs    AuditLog[]
   tags         Tag[]
+  mcpApiKeys   McpApiKey[]
 
   @@map("families")
 }
@@ -548,6 +550,39 @@ model RevokedToken {
 
   @@index([expiresAt])
   @@map("revoked_tokens")
+}
+
+enum McpTokenPermission {
+  READ
+  READ_WRITE
+}
+
+enum McpTokenScopeMode {
+  ALL
+  PERSONAL
+  FAMILY
+}
+
+model McpApiKey {
+  id          String             @id @default(uuid()) @db.Uuid
+  userId      String             @map("user_id") @db.Uuid
+  familyId    String?            @map("family_id") @db.Uuid
+  name        String             @db.VarChar(100)
+  tokenPrefix String             @map("token_prefix") @db.VarChar(16)
+  tokenHash   String             @unique @map("token_hash") @db.VarChar(64)
+  permission  McpTokenPermission @default(READ)
+  scopeMode   McpTokenScopeMode  @default(ALL) @map("scope_mode")
+  lastUsedAt  DateTime?          @map("last_used_at") @db.Timestamptz
+  expiresAt   DateTime?          @map("expires_at") @db.Timestamptz
+  revokedAt   DateTime?          @map("revoked_at") @db.Timestamptz
+  createdAt   DateTime           @default(now()) @map("created_at") @db.Timestamptz
+
+  user        User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  family      Family?            @relation(fields: [familyId], references: [id], onDelete: Cascade)
+
+  @@index([userId, revokedAt])
+  @@index([familyId])
+  @@map("mcp_api_keys")
 }
 
 

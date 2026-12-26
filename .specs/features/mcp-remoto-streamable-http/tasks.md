@@ -95,9 +95,9 @@ T11 -> T12 -> T13
 **Requirement**: MCP-02
 
 **Done when**:
-- [ ] `McpTokenPermission`, `McpTokenScopeMode`, `McpApiKey`, and relations on `User` and `Family` defined
-- [ ] `MCP_ENABLED` added to `.env.example` and `docker-compose.yml`
-- [ ] `cd backend && npx prisma validate && npx prisma generate && npm run build` exits 0
+- [x] `McpTokenPermission`, `McpTokenScopeMode`, `McpApiKey`, and relations on `User` and `Family` defined
+- [x] `MCP_ENABLED` added to `.env.example` and `docker-compose.yml`
+- [x] `cd backend && npx prisma validate && npx prisma generate && npm run build` exits 0
 
 **Tests**: none (schema/config — build gate only)
 **Gate**: build

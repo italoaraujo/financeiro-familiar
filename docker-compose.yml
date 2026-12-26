@@ -52,6 +52,7 @@ services:
       JWT_EXPIRATION: ${JWT_EXPIRATION:-1d}
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:3000,http://localhost:3001}
       DISABLE_REGISTRATION: ${DISABLE_REGISTRATION:-false}
+      MCP_ENABLED: ${MCP_ENABLED:-true}
     ports:
       - "${HOST_BIND_IP:-127.0.0.1}:${API_PORT:-${PORT:-3001}}:3001"
     healthcheck:
