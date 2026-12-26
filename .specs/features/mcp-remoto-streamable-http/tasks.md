@@ -113,9 +113,9 @@ T11 -> T12 -> T13
 **Requirement**: MCP-03
 
 **Done when**:
-- [ ] `exportUserData` includes `mcpApiKeys` in `personalData` without `tokenHash`
-- [ ] `anonymizeAndDeleteAccount` deletes all `mcpApiKey` rows owned by the user
-- [ ] Unit tests updated in `backend/test/unit/users.service.spec.ts` and passing
+- [x] `exportUserData` includes `mcpApiKeys` in `personalData` without `tokenHash`
+- [x] `anonymizeAndDeleteAccount` deletes all `mcpApiKey` rows owned by the user
+- [x] Unit tests updated in `backend/test/unit/users.service.spec.ts` and passing
 
 **Tests**: unit
 **Gate**: quick
