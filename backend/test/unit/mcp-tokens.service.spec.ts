@@ -240,6 +240,21 @@ describe('McpTokensService', () => {
       });
       await expect(service.validateBearerToken(validRaw)).rejects.toThrow(UnauthorizedException);
 
+      // Boundary: expiresAt === now must be rejected
+      const fixedNow = new Date('2026-12-26T12:00:00.000Z');
+      jest.useFakeTimers().setSystemTime(fixedNow);
+      try {
+        prisma.mcpApiKey.findUnique.mockResolvedValueOnce({
+          id: 'tok-1',
+          revokedAt: null,
+          expiresAt: fixedNow,
+          user: { id: 'u1', anonymizedAt: null },
+        });
+        await expect(service.validateBearerToken(validRaw)).rejects.toThrow(UnauthorizedException);
+      } finally {
+        jest.useRealTimers();
+      }
+
       prisma.mcpApiKey.findUnique.mockResolvedValueOnce({
         id: 'tok-1',
         revokedAt: null,

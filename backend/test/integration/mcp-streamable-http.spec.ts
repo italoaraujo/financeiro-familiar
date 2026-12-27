@@ -319,10 +319,32 @@ describe('MCP Streamable HTTP Stateless Integration', () => {
     const getRes = await fetch(`${baseUrl}/mcp`, { method: 'GET' });
     expect(getRes.status).toBe(405);
     expect(getRes.headers.get('allow')).toBe('POST');
+    expect((await getRes.json()).error.code).toBe(-32000);
 
     const delRes = await fetch(`${baseUrl}/mcp`, { method: 'DELETE' });
     expect(delRes.status).toBe(405);
     expect(delRes.headers.get('allow')).toBe('POST');
+    expect((await delRes.json()).error.code).toBe(-32000);
+  });
+
+  it('rejects list_transactions when limit exceeds 100', async () => {
+    const res = await postMcp(
+      {
+        jsonrpc: '2.0',
+        id: 14,
+        method: 'tools/call',
+        params: {
+          name: 'list_transactions',
+          arguments: { limit: 101 },
+        },
+      },
+      readToken,
+    );
+
+    const json = await res.json();
+    const isRejected = Boolean(json.error) || Boolean(json.result?.isError);
+    expect(isRejected).toBe(true);
+    expect(transactionsService.findAll).not.toHaveBeenCalled();
   });
 
   it('returns 403 for disallowed Origin and 401 with WWW-Authenticate for missing/revoked/expired tokens', async () => {

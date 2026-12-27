@@ -88,4 +88,10 @@ describe('McpTokensController', () => {
       '11111111-1111-4111-8111-111111111111',
     );
   });
+
+  it('configures @Throttle(10, 60000) metadata on createToken', () => {
+    const proto = McpTokensController.prototype.createToken;
+    expect(Reflect.getMetadata('THROTTLER:LIMITdefault', proto)).toBe(10);
+    expect(Reflect.getMetadata('THROTTLER:TTLdefault', proto)).toBe(60000);
+  });
 });
