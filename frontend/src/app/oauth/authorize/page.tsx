@@ -25,7 +25,7 @@ interface FamilyOption {
 }
 
 function OAuthAuthorizeContent() {
-  const { user, loading: authLoading } = useAuth();
+  const { user, isLoading: authLoading } = useAuth();
   const router = useRouter();
   const searchParams = useSearchParams();
 

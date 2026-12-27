@@ -245,8 +245,8 @@ T8 -> T9 -> T10 -> T11 -> T12 -> T13
 **Requirement**: OAUTH-11
 
 **Done when**:
-- [ ] Displays app name, permission, scope/family, last used, status, and disconnect confirmation
-- [ ] `cd frontend && npm run lint && npm run build` exits 0
+- [x] Displays app name, permission, scope/family, last used, status, and disconnect confirmation
+- [x] `cd frontend && npm run lint && npm run build` exits 0
 
 **Tests**: none (frontend — lint/build gate)
 **Gate**: build

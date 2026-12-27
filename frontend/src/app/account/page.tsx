@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import AppShell from '../../components/layout/AppShell';
 import { McpFamilyOption, McpTokensSection } from '../../components/account/McpTokensSection';
+import { OAuthConnectionsSection } from '../../components/account/OAuthConnectionsSection';
 import { Modal } from '../../components/ui/Modal';
 import { useAuth } from '../../context/AuthContext';
 import { apiRequest } from '../../lib/api';
@@ -486,6 +487,9 @@ export default function AccountPrivacyPage() {
 
         {/* MCP Remoto (Tokens de Acesso) */}
         <McpTokensSection families={userFamilies} />
+
+        {/* Aplicativos OAuth Conectados */}
+        <OAuthConnectionsSection />
 
         {/* Atividades de Auditoria Próprias */}
         <section className="bg-slate-900/80 border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-xl space-y-4">
