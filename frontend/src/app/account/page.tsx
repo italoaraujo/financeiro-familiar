@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import AppShell from '../../components/layout/AppShell';
+import { McpFamilyOption, McpTokensSection } from '../../components/account/McpTokensSection';
 import { Modal } from '../../components/ui/Modal';
 import { useAuth } from '../../context/AuthContext';
 import { apiRequest } from '../../lib/api';
@@ -62,6 +63,7 @@ export default function AccountPrivacyPage() {
   const [auditLoading, setAuditLoading] = useState(false);
 
   // Encerramento de conta
+  const [userFamilies, setUserFamilies] = useState<McpFamilyOption[]>([]);
   const [blockingFamilies, setBlockingFamilies] = useState<Array<{ id: string; name: string }>>([]);
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [deletePassword, setDeletePassword] = useState('');
@@ -108,6 +110,10 @@ export default function AccountPrivacyPage() {
     apiRequest<any[]>('/families')
       .then((fams) => {
         if (!active || !Array.isArray(fams)) return;
+        const mappedFamilies = fams
+          .filter((m) => m.family?.id && m.family?.name)
+          .map((m) => ({ id: m.family.id, name: m.family.name }));
+        setUserFamilies(mappedFamilies);
         const blockers = fams
           .filter(
             (m) =>
@@ -477,6 +483,9 @@ export default function AccountPrivacyPage() {
             <span>{exporting ? 'Gerando JSON...' : 'Baixar meus dados (JSON)'}</span>
           </button>
         </section>
+
+        {/* MCP Remoto (Tokens de Acesso) */}
+        <McpTokensSection families={userFamilies} />
 
         {/* Atividades de Auditoria Próprias */}
         <section className="bg-slate-900/80 border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-xl space-y-4">

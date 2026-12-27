@@ -277,8 +277,8 @@ T11 -> T12 -> T13
 **Requirement**: MCP-13
 
 **Done when**:
-- [ ] Section renders status, URL, create flow, one-time secret + JSON snippet, token list, and revoke flow
-- [ ] `cd frontend && npm run lint && npm run build` exits 0
+- [x] Section renders status, URL, create flow, one-time secret + JSON snippet, token list, and revoke flow
+- [x] `cd frontend && npm run lint && npm run build` exits 0
 
 **Tests**: none (frontend has no test runner — lint + build gate)
 **Gate**: build
