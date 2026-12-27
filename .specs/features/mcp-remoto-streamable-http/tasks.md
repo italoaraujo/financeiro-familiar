@@ -222,10 +222,10 @@ T11 -> T12 -> T13
 **Requirement**: MCP-10
 
 **Done when**:
-- [ ] All 4 write tools registered with proper annotations (`delete_transaction` has `destructiveHint: true`)
-- [ ] `READ` token blocked defensively; cross-scope `update`/`delete` blocked; `VIEWER` blocked
-- [ ] Success and failure executions audited via `McpAuditService`
-- [ ] `backend/test/unit/mcp-write-tools.service.spec.ts` passes
+- [x] All 4 write tools registered with proper annotations (`delete_transaction` has `destructiveHint: true`)
+- [x] `READ` token blocked defensively; cross-scope `update`/`delete` blocked; `VIEWER` blocked
+- [x] Success and failure executions audited via `McpAuditService`
+- [x] `backend/test/unit/mcp-write-tools.service.spec.ts` passes
 
 **Tests**: unit
 **Gate**: quick
