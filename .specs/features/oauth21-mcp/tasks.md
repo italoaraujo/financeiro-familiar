@@ -141,8 +141,8 @@ T8 -> T9 -> T10 -> T11 -> T12 -> T13
 **Requirement**: OAUTH-05
 
 **Done when**:
-- [ ] All authorize/code/token/refresh/reuse/revoke/validate/connections flows implemented
-- [ ] `backend/test/unit/oauth.service.spec.ts` passes
+- [x] All authorize/code/token/refresh/reuse/revoke/validate/connections flows implemented
+- [x] `backend/test/unit/oauth.service.spec.ts` passes
 
 **Tests**: unit
 **Gate**: quick
