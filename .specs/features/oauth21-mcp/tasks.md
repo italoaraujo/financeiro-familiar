@@ -71,9 +71,9 @@ T8 -> T9 -> T10 -> T11 -> T12 -> T13
 **Requirement**: OAUTH-01
 
 **Done when**:
-- [ ] All config helpers and `isValidRedirectUri` rules implemented
-- [ ] Env vars added to `.env.example` and `docker-compose.yml`
-- [ ] `backend/test/unit/oauth.util.spec.ts` passes
+- [x] All config helpers and `isValidRedirectUri` rules implemented
+- [x] Env vars added to `.env.example` and `docker-compose.yml`
+- [x] `backend/test/unit/oauth.util.spec.ts` passes
 
 **Tests**: unit
 **Gate**: quick
