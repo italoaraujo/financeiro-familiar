@@ -193,8 +193,8 @@ T8 -> T9 -> T10 -> T11 -> T12 -> T13
 **Requirement**: OAUTH-08
 
 **Done when**:
-- [ ] Full OAuth 2.1 + MCP lifecycle passes over real HTTP `fetch`
-- [ ] `cd backend && npm run build && npm test` exits 0
+- [x] Full OAuth 2.1 + MCP lifecycle passes over real HTTP `fetch`
+- [x] `cd backend && npm run build && npm test` exits 0
 
 **Tests**: integration
 **Gate**: full
