@@ -282,14 +282,22 @@
 - **Date**: 2026-12-26
 - **Status**: active
 
+### AD-036
+- **Decision**: Implementar Authorization Server **OAuth 2.1 com PKCE (`S256`)** embutido no backend NestJS (`backend/src/modules/mcp/oauth/`) coexistindo com Personal Access Tokens (`fm_...`) no mesmo `McpAuthGuard`. Expor metadata discovery `RFC 9728` (`/.well-known/oauth-protected-resource` e `/mcp`) e `RFC 8414` (`/.well-known/oauth-authorization-server`), Dynamic Client Registration (`RFC 7591`) em `POST /oauth/register` com hardening (`OAUTH_DCR_ENABLED`, `@Throttle`, `redirect_uris` https/loopback sem `#`, `token_endpoint_auth_method: "none"`), tela de consentimento em `/oauth/authorize` (com downgrade opcional de escrita para leitura e escolha de `ALL`/`PERSONAL`/`FAMILY`), tokens opacos SHA-256 (`fmoa_` 1h, `fmor_` 30d com rotação obrigatória e detecção de reuso, authorization code 60s de uso único), revogação `RFC 7009` e seção "Aplicativos OAuth Conectados" em `/account`.
+- **Reason**: Habilita conexão nativa de clientes web/desktop que exigem OAuth 2.1 (Claude.ai, ChatGPT, Antigravity) sem adicionar containers extras, reaproveitando `McpAuthContext`, `McpContextValidator`, RBAC e conformidade LGPD.
+- **Trade-off**: Requer 4 tabelas OAuth adicionais (`oauth_clients`, `oauth_authorization_codes`, `oauth_connections`, `oauth_tokens`) e configuração explícita de `MCP_PUBLIC_URL` e `OAUTH_FRONTEND_URL` atrás de proxies reversos.
+- **Scope**: `backend/prisma/schema.prisma`, `backend/src/common/utils/oauth.util.ts`, `backend/src/common/utils/sanitizer.util.ts`, `backend/src/modules/mcp/oauth/`, `backend/src/modules/mcp/guards/mcp-auth.guard.ts`, `backend/src/modules/users/users.service.ts`, `frontend/src/app/login/page.tsx`, `frontend/src/app/oauth/authorize/page.tsx`, `frontend/src/components/account/OAuthConnectionsSection.tsx`, `frontend/src/app/account/page.tsx`, `.env.example`, `docker-compose.yml`, `README.md`, `docs/SECURITY_SECRETS_GUIDE.md`.
+- **Date**: 2026-12-26
+- **Status**: active
+
 ## Current Execution State
 
-- **Active Feature**: `mcp-remoto-streamable-http`
+- **Active Feature**: `oauth21-mcp`
 - **Total Tasks**: 13
-- **Completed Tasks**: 13 / 13 (100%)
-- **Status**: **COMPLETE**
-- **Build Status**: Backend `prisma validate` (offline com engines em cache), `npm run build` e suíte Jest aprovada (47 suites, 577/577 testes, +71 novos); Frontend `npm run lint` (0 erros) e `npm run build` Next.js 16.3.8 Turbopack limpos (15 páginas)
-- **Gates Verified**: `validate_spec.py --strict` (0 errors, 0 warnings), `validate_tasks.py` (0 errors), `validate_state.py` (0 errors), Independent Verifier PASS (9/9 mutants killed)
+- **Completed Tasks**: 0 / 13 (0%)
+- **Status**: **IN PROGRESS**
+- **Build Status**: Spec e tasks criados; iniciando Fase 1
+- **Gates Verified**: Pendente validação inicial de spec e tasks
 
 ## Handoff
 
