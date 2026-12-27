@@ -57,7 +57,18 @@ export default function LoginPage() {
 
     try {
       await login(email, password);
-      router.push('/');
+      const rawRedirect =
+        typeof window !== 'undefined'
+          ? new URLSearchParams(window.location.search).get('redirect')
+          : null;
+      const safeRedirect =
+        rawRedirect &&
+        rawRedirect.startsWith('/') &&
+        !rawRedirect.startsWith('//') &&
+        !rawRedirect.includes('\\')
+          ? rawRedirect
+          : '/';
+      router.push(safeRedirect);
     } catch (err: any) {
       setError(err.message || 'Erro ao efetuar login. Verifique suas credenciais.');
     } finally {

@@ -210,8 +210,8 @@ T8 -> T9 -> T10 -> T11 -> T12 -> T13
 **Requirement**: OAUTH-09
 
 **Done when**:
-- [ ] Safe relative `?redirect=/oauth/authorize?...` preserved after login; unsafe values fall back to `/`
-- [ ] `cd frontend && npm run lint` exits 0 errors
+- [x] Safe relative `?redirect=/oauth/authorize?...` preserved after login; unsafe values fall back to `/`
+- [x] `cd frontend && npm run lint` exits 0 errors
 
 **Tests**: none (frontend — lint/build gate)
 **Gate**: build
