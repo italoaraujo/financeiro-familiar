@@ -124,8 +124,8 @@ T8 -> T9 -> T10 -> T11 -> T12 -> T13
 **Requirement**: OAUTH-04
 
 **Done when**:
-- [ ] Validates `redirect_uris`, enforces `OAUTH_DCR_ENABLED`, stores public client with `tokenEndpointAuthMethod: "none"`
-- [ ] `backend/test/unit/oauth-clients.service.spec.ts` passes
+- [x] Validates `redirect_uris`, enforces `OAUTH_DCR_ENABLED`, stores public client with `tokenEndpointAuthMethod: "none"`
+- [x] `backend/test/unit/oauth-clients.service.spec.ts` passes
 
 **Tests**: unit
 **Gate**: quick
