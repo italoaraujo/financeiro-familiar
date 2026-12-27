@@ -145,3 +145,16 @@ Os clientes MCP remotos autenticam no endpoint `POST /mcp` por meio de Personal 
 - **Expiração e rotação:** adote expiração recomendada de **90 dias**. Para rotacionar sem indisponibilidade, gere um novo token em `/account`, atualize o cliente MCP e revogue imediatamente o token anterior.
 - **Revogação e emergência:** a revogação em `/account` (ou `DELETE /mcp/tokens/:id`) invalida o token instantaneamente (`HTTP 401`). Em caso de incidente global, desative o endpoint imediatamente definindo `MCP_ENABLED=false` no `.env` e reiniciando o serviço `api` (`HTTP 503`).
 - **LGPD:** a exportação `GET /users/me/export` inclui apenas metadados seguros dos tokens (sem `tokenHash`), e o encerramento de conta (`DELETE /users/me`) remove fisicamente todos os tokens do titular.
+
+---
+
+## 7. Segurança OAuth 2.1 para MCP Remoto
+
+O servidor OAuth 2.1 embutido coexiste com os PATs (`fm_...`) e segue as recomendações da especificação MCP Authorization:
+
+- **PKCE `S256` obrigatório:** fluxos `implicit`, `password` e PKCE `plain` são rejeitados. A comparação do desafio usa `crypto.timingSafeEqual`.
+- **Authorization Code de uso único (60s):** apenas o hash SHA-256 é persistido. Em caso de reuso do código, a conexão emitida é revogada imediatamente.
+- **Tokens opacos e rotação:** access tokens (`fmoa_...`, 1h) e refresh tokens (`fmor_...`, 30d) são salvos como hash SHA-256. A cada renovação o refresh token anterior é rotacionado; se for reutilizado, toda a `OAuthConnection` é revogada automaticamente.
+- **Hardening de DCR (`POST /oauth/register`):** rate limit de 10 req/min, `redirect_uris` restritas a `https://` ou loopback (`localhost`/`127.0.0.1`/`[::1]`) sem fragmentos (`#`), apenas clientes públicos (`token_endpoint_auth_method: "none"`).
+- **Desligamento de emergência:** defina `OAUTH_DCR_ENABLED=false` para bloquear novos registros de clientes ou `OAUTH_ENABLED=false` para desabilitar todo o fluxo OAuth 2.1 (`HTTP 503`) mantendo PATs operacionais.
+- **Sanitização e LGPD:** `code`, `code_verifier`, `access_token`, `refresh_token` e `client_secret` são redigidos como `[REDACTED]` nos logs de auditoria; `DELETE /users/me` elimina todas as conexões e códigos OAuth do titular.

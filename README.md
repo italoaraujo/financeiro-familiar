@@ -179,6 +179,16 @@ O backend NestJS expõe um servidor **Model Context Protocol (MCP)** remoto no e
 }
 ```
 
+### Autenticação OAuth 2.1 (Claude.ai / ChatGPT / IDEs)
+
+O endpoint `/mcp` também suporta **OAuth 2.1 com PKCE (`S256`)**, coexistindo com Personal Access Tokens (`fm_...`):
+
+- **Discovery:** `GET /.well-known/oauth-protected-resource/mcp` (RFC 9728) e `GET /.well-known/oauth-authorization-server` (RFC 8414).
+- **Dynamic Client Registration (RFC 7591):** `POST /oauth/register` (controlado por `OAUTH_DCR_ENABLED`).
+- **Consentimento:** `/oauth/authorize` no frontend (permite reduzir escrita para leitura e escolher contexto `Todos`, `Pessoal` ou `Família`).
+- **Tokens & Revogação:** `POST /oauth/token` (`fmoa_` 1h + `fmor_` 30d com rotação obrigatória e detecção de reuso), `POST /oauth/revoke` (RFC 7009) e gestão em **`/account` → Aplicativos OAuth Conectados**.
+- **Variáveis de ambiente:** `OAUTH_ENABLED=true`, `OAUTH_DCR_ENABLED=true`, `MCP_PUBLIC_URL=http://localhost:3001`, `OAUTH_FRONTEND_URL=http://localhost:3000`.
+
 ---
 
 ## 📜 Licença

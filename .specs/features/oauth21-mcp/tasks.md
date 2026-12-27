@@ -7,7 +7,7 @@ Implement these tasks with the `tlc-spec-driven` skill: **activate it by name an
 ---
 
 **Design**: `.specs/features/oauth21-mcp/design.md`
-**Status**: Approved
+**Status**: Done
 
 ---
 
@@ -262,7 +262,7 @@ T8 -> T9 -> T10 -> T11 -> T12 -> T13
 **Requirement**: OAUTH-12
 
 **Done when**:
-- [ ] `README.md` and `docs/SECURITY_SECRETS_GUIDE.md` updated cleanly
+- [x] `README.md` and `docs/SECURITY_SECRETS_GUIDE.md` updated cleanly
 
 **Tests**: none (docs — build gate)
 **Gate**: build
@@ -278,7 +278,7 @@ T8 -> T9 -> T10 -> T11 -> T12 -> T13
 **Requirement**: OAUTH-08, OAUTH-12
 
 **Done when**:
-- [ ] Backend and frontend gates exit 0 with zero failures
+- [x] Backend and frontend gates exit 0 with zero failures
 
 **Tests**: none (verification gate)
 **Gate**: build
