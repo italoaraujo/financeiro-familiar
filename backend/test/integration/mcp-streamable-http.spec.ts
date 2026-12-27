@@ -358,7 +358,10 @@ describe('MCP Streamable HTTP Stateless Integration', () => {
     for (const token of [undefined, revokedToken, expiredToken]) {
       const res = await postMcp({ jsonrpc: '2.0', id: 8, method: 'tools/list' }, token);
       expect(res.status).toBe(401);
-      expect(res.headers.get('www-authenticate')).toBe('Bearer realm="mcp"');
+      expect(res.headers.get('www-authenticate')).toContain('Bearer realm="mcp"');
+      expect(res.headers.get('www-authenticate')).toContain(
+        'resource_metadata="http://localhost:3001/.well-known/oauth-protected-resource/mcp"',
+      );
     }
   });
 

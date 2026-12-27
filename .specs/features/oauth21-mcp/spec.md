@@ -171,7 +171,7 @@ Every ambiguity is resolved or recorded here - nothing is left silently unclear.
 | OAUTH-04 | P1: Discovery Metadata e DCR | Phase 2 | Verified |
 | OAUTH-05 | P1: Authorization Code + PKCE + Rotation | Phase 2 | Verified |
 | OAUTH-06 | P1: Discovery Metadata e Controllers | Phase 2 | Verified |
-| OAUTH-07 | P1: Dual-Auth no `McpAuthGuard` | Phase 2 | Pending |
+| OAUTH-07 | P1: Dual-Auth no `McpAuthGuard` | Phase 2 | Verified |
 | OAUTH-08 | P1: Integração End-to-End OAuth 2.1 + MCP | Phase 3 | Pending |
 | OAUTH-09 | P2: Redirect Seguro em `/login` | Phase 4 | Pending |
 | OAUTH-10 | P2: Tela de Consentimento `/oauth/authorize` | Phase 4 | Pending |

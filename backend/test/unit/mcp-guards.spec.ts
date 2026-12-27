@@ -85,23 +85,46 @@ describe('McpOriginGuard', () => {
 });
 
 describe('McpAuthGuard', () => {
+  const originalOAuth = process.env.OAUTH_ENABLED;
+  const originalPublic = process.env.MCP_PUBLIC_URL;
   let guard: McpAuthGuard;
   let tokensService: { validateBearerToken: jest.Mock };
+  let oauthService: { validateAccessToken: jest.Mock };
 
   beforeEach(() => {
+    delete process.env.OAUTH_ENABLED;
+    process.env.MCP_PUBLIC_URL = 'http://localhost:3001';
     tokensService = { validateBearerToken: jest.fn() };
-    guard = new McpAuthGuard(tokensService as any);
+    oauthService = { validateAccessToken: jest.fn() };
+    guard = new McpAuthGuard(tokensService as any, undefined, oauthService as any);
   });
 
-  it('rejects missing Authorization header with 401 and WWW-Authenticate', async () => {
+  afterEach(() => {
+    if (originalOAuth === undefined) delete process.env.OAUTH_ENABLED;
+    else process.env.OAUTH_ENABLED = originalOAuth;
+    if (originalPublic === undefined) delete process.env.MCP_PUBLIC_URL;
+    else process.env.MCP_PUBLIC_URL = originalPublic;
+  });
+
+  it('rejects missing Authorization header with 401 and WWW-Authenticate including resource_metadata', async () => {
     const { context, res } = createHttpContext({});
 
     const allowed = await guard.canActivate(context);
 
     expect(allowed).toBe(false);
     expect(res.statusCode).toBe(401);
-    expect(res.headers['WWW-Authenticate']).toBe('Bearer realm="mcp"');
+    expect(res.headers['WWW-Authenticate']).toBe(
+      'Bearer realm="mcp", resource_metadata="http://localhost:3001/.well-known/oauth-protected-resource/mcp"',
+    );
     expect(res.body.error.code).toBe(-32001);
+  });
+
+  it('omits resource_metadata from WWW-Authenticate when OAUTH_ENABLED=false', async () => {
+    process.env.OAUTH_ENABLED = 'false';
+    const { context, res } = createHttpContext({});
+
+    await guard.canActivate(context);
+    expect(res.headers['WWW-Authenticate']).toBe('Bearer realm="mcp"');
   });
 
   it('rejects invalid token with 401 and WWW-Authenticate', async () => {
@@ -114,12 +137,12 @@ describe('McpAuthGuard', () => {
 
     expect(allowed).toBe(false);
     expect(res.statusCode).toBe(401);
-    expect(res.headers['WWW-Authenticate']).toBe('Bearer realm="mcp"');
+    expect(res.headers['WWW-Authenticate']).toContain('Bearer realm="mcp"');
     expect(res.body.error.message).toBe('Token MCP expirado');
   });
 
-  it('attaches mcpAuth context when Bearer token is valid', async () => {
-    const authCtx: McpAuthContext = {
+  it('routes fm_ tokens to McpTokensService and fmoa_ tokens to OAuthService', async () => {
+    const patCtx: McpAuthContext = {
       userId: 'u1',
       tokenId: 't1',
       tokenPrefix: 'fm_bbbbbbbb',
@@ -127,15 +150,28 @@ describe('McpAuthGuard', () => {
       scopeMode: McpTokenScopeMode.ALL,
       familyId: null,
     };
-    tokensService.validateBearerToken.mockResolvedValue(authCtx);
-    const { req, context } = createHttpContext({
+    tokensService.validateBearerToken.mockResolvedValue(patCtx);
+    const patReq = createHttpContext({
       authorization: `Bearer fm_${'b'.repeat(64)}`,
     });
+    expect(await guard.canActivate(patReq.context)).toBe(true);
+    expect(patReq.req.mcpAuth).toEqual(patCtx);
+    expect(oauthService.validateAccessToken).not.toHaveBeenCalled();
 
-    const allowed = await guard.canActivate(context);
-
-    expect(allowed).toBe(true);
-    expect(req.mcpAuth).toEqual(authCtx);
+    const oauthCtx: McpAuthContext = {
+      userId: 'u2',
+      tokenId: 'conn-1',
+      tokenPrefix: 'fmoa_ccccccc',
+      permission: McpTokenPermission.READ_WRITE,
+      scopeMode: McpTokenScopeMode.FAMILY,
+      familyId: 'fam-A',
+    };
+    oauthService.validateAccessToken.mockResolvedValue(oauthCtx);
+    const oaReq = createHttpContext({
+      authorization: `Bearer fmoa_${'c'.repeat(64)}`,
+    });
+    expect(await guard.canActivate(oaReq.context)).toBe(true);
+    expect(oaReq.req.mcpAuth).toEqual(oauthCtx);
   });
 });
 

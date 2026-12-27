@@ -20,6 +20,10 @@ import { McpAuthGuard } from './guards/mcp-auth.guard';
 import { McpReadToolsService } from './tools/mcp-read-tools.service';
 import { McpWriteToolsService } from './tools/mcp-write-tools.service';
 import { McpServerFactory } from './mcp-server.factory';
+import { WellKnownOAuthController } from './oauth/well-known-oauth.controller';
+import { OAuthController } from './oauth/oauth.controller';
+import { OAuthClientsService } from './oauth/oauth-clients.service';
+import { OAuthService } from './oauth/oauth.service';
 
 @Module({
   imports: [
@@ -35,9 +39,16 @@ import { McpServerFactory } from './mcp-server.factory';
     ReportsModule,
     FamiliesModule,
   ],
-  controllers: [McpTokensController, McpController],
+  controllers: [
+    WellKnownOAuthController,
+    OAuthController,
+    McpTokensController,
+    McpController,
+  ],
   providers: [
     McpTokensService,
+    OAuthClientsService,
+    OAuthService,
     McpAuditService,
     McpContextValidator,
     McpOriginGuard,
@@ -46,6 +57,6 @@ import { McpServerFactory } from './mcp-server.factory';
     McpWriteToolsService,
     McpServerFactory,
   ],
-  exports: [McpTokensService],
+  exports: [McpTokensService, OAuthService],
 })
 export class McpModule {}

@@ -1,6 +1,11 @@
 import { CanActivate, ExecutionContext, HttpStatus, Injectable, Optional } from '@nestjs/common';
+import {
+  getProtectedResourceMetadataUrl,
+  isOAuthEnabled,
+} from '../../../common/utils/oauth.util';
 import { McpTokensService } from '../mcp-tokens.service';
 import { McpAuditService } from '../mcp-audit.service';
+import { OAUTH_ACCESS_TOKEN_PREFIX, OAuthService } from '../oauth/oauth.service';
 import { buildJsonRpcError, extractRequestMeta, McpAuthenticatedRequest } from '../mcp.types';
 
 @Injectable()
@@ -8,7 +13,15 @@ export class McpAuthGuard implements CanActivate {
   constructor(
     private readonly mcpTokensService: McpTokensService,
     @Optional() private readonly mcpAuditService?: McpAuditService,
+    @Optional() private readonly oauthService?: OAuthService,
   ) {}
+
+  private buildWwwAuthenticateHeader(): string {
+    if (isOAuthEnabled()) {
+      return `Bearer realm="mcp", resource_metadata="${getProtectedResourceMetadataUrl()}"`;
+    }
+    return 'Bearer realm="mcp"';
+  }
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const http = context.switchToHttp();
@@ -32,7 +45,7 @@ export class McpAuthGuard implements CanActivate {
         })
         .catch(() => undefined);
 
-      res.setHeader('WWW-Authenticate', 'Bearer realm="mcp"');
+      res.setHeader('WWW-Authenticate', this.buildWwwAuthenticateHeader());
       res
         .status(HttpStatus.UNAUTHORIZED)
         .json(buildJsonRpcError(-32001, 'Missing Bearer token.'));
@@ -40,7 +53,10 @@ export class McpAuthGuard implements CanActivate {
     }
 
     try {
-      const authContext = await this.mcpTokensService.validateBearerToken(rawToken);
+      const authContext =
+        rawToken.startsWith(OAUTH_ACCESS_TOKEN_PREFIX) && this.oauthService
+          ? await this.oauthService.validateAccessToken(rawToken)
+          : await this.mcpTokensService.validateBearerToken(rawToken);
       req.mcpAuth = authContext;
       return true;
     } catch (error) {
@@ -56,7 +72,7 @@ export class McpAuthGuard implements CanActivate {
         })
         .catch(() => undefined);
 
-      res.setHeader('WWW-Authenticate', 'Bearer realm="mcp"');
+      res.setHeader('WWW-Authenticate', this.buildWwwAuthenticateHeader());
       res
         .status(HttpStatus.UNAUTHORIZED)
         .json(buildJsonRpcError(-32001, message));

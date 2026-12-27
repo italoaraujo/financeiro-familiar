@@ -175,9 +175,9 @@ T8 -> T9 -> T10 -> T11 -> T12 -> T13
 **Requirement**: OAUTH-07
 
 **Done when**:
-- [ ] Dual-auth handles both `fmoa_` and `fm_` cleanly
-- [ ] `401` emits `resource_metadata` when `OAUTH_ENABLED=true`
-- [ ] `mcp-guards.spec.ts` passes and Phase 2 build gate (`npm run build && npm test`) exits 0
+- [x] Dual-auth handles both `fmoa_` and `fm_` cleanly
+- [x] `401` emits `resource_metadata` when `OAUTH_ENABLED=true`
+- [x] `mcp-guards.spec.ts` passes and Phase 2 build gate (`npm run build && npm test`) exits 0
 
 **Tests**: unit
 **Gate**: build
