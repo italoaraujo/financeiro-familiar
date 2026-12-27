@@ -286,19 +286,19 @@
 
 - **Active Feature**: `mcp-remoto-streamable-http`
 - **Total Tasks**: 13
-- **Completed Tasks**: 0 / 13 (0%)
-- **Status**: **IN PROGRESS**
-- **Build Status**: Planejamento aprovado; artefatos TLC em criação
-- **Gates Verified**: Pendente validação inicial de spec e tasks
+- **Completed Tasks**: 13 / 13 (100%)
+- **Status**: **COMPLETE**
+- **Build Status**: Backend `prisma validate` (offline com engines em cache), `npm run build` e suíte Jest aprovada (47 suites, 577/577 testes, +71 novos); Frontend `npm run lint` (0 erros) e `npm run build` Next.js 16.3.8 Turbopack limpos (15 páginas)
+- **Gates Verified**: `validate_spec.py --strict` (0 errors, 0 warnings), `validate_tasks.py` (0 errors), `validate_state.py` (0 errors), Independent Verifier PASS (9/9 mutants killed)
 
 ## Handoff
 
-- **Feature**: .specs/features/adequacao-lgpd
-- **Phase / Task**: Phase 5 / T14 (All 14 tasks complete & Independent Verifier PASS)
-- **Completed**: T1 (`f0397e9`), T2 (`ae2c4be`), T3 (`b607aa7`), T4 (`f787aaa`), T5 (`88d16d2`), T6 (`d960bbd`), T7 (`bd54169`), T8 (`eac6d1b`), T9 (`1ecb35a`), T10 (`058fc6b`), T11 (`962c215`), T12 (`2785aa6`), T13 (`3989238`), T14 (`2ee2dfe`), Independent Verifier (`validation.md`, PASS 6/6 killed)
+- **Feature**: .specs/features/mcp-remoto-streamable-http
+- **Phase / Task**: Complete (T1–T13 + gap fix `d43e935` + Independent Verifier PASS)
+- **Completed**: Phase 0 (`038c0e0`), T1 (`b1b398c`), T2 (`749ecb7`), T3 (`903439b`), T4 (`a90db94`), T5 (`19998d7`), T6 (`b450ab0`), T7 (`ef5b2d1`), T8 (`98aab8b`), T9 (`1552d41`), T10 (`81bc99a`), T11 (`68f50e6`), T12 (`e05d409`), T13 (`0fc53ab`), Gap fix (`d43e935`), Independent Verifier (`validation.md`, PASS 9/9 killed)
 - **In-progress**: None
-- **Next step**: Revisão do usuário, sincronização do schema no banco via `prisma db push` (ou restart do container `api`), e push/merge conforme autorizado
+- **Next step**: Revisão do usuário, sincronização do schema no banco via `npx prisma db push` (ou restart do container `api`), teste manual com cliente MCP e autorização explícita para `git push`/merge
 - **Blockers**: none
 - **Uncommitted files**: none
-- **Branch**: feature/lgpd
+- **Branch**: feature/mcp
 
