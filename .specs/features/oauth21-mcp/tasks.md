@@ -158,8 +158,8 @@ T8 -> T9 -> T10 -> T11 -> T12 -> T13
 **Requirement**: OAUTH-06
 
 **Done when**:
-- [ ] Discovery, DCR, authorize, token (JSON + form-urlencoded), revoke, and connections routes wired
-- [ ] `backend/test/unit/oauth.controller.spec.ts` passes
+- [x] Discovery, DCR, authorize, token (JSON + form-urlencoded), revoke, and connections routes wired
+- [x] `backend/test/unit/oauth.controller.spec.ts` passes
 
 **Tests**: unit
 **Gate**: quick
