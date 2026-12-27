@@ -204,9 +204,9 @@ T11 -> T12 -> T13
 **Requirement**: MCP-09
 
 **Done when**:
-- [ ] All 12 read tools registered with `readOnlyHint: true`, `destructiveHint: false`, `idempotentHint: true`
-- [ ] Cross-scope access blocked on `familyId` args and `get_invoice_details`
-- [ ] `backend/test/unit/mcp-read-tools.service.spec.ts` passes
+- [x] All 12 read tools registered with `readOnlyHint: true`, `destructiveHint: false`, `idempotentHint: true`
+- [x] Cross-scope access blocked on `familyId` args and `get_invoice_details`
+- [x] `backend/test/unit/mcp-read-tools.service.spec.ts` passes
 
 **Tests**: unit
 **Gate**: quick
