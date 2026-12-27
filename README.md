@@ -151,6 +151,36 @@ npm --prefix backend test
 
 ---
 
+## 🤖 Servidor MCP Remoto (Streamable HTTP Stateless)
+
+O backend NestJS expõe um servidor **Model Context Protocol (MCP)** remoto no endpoint `POST /mcp`, operando em transporte **Streamable HTTP stateless** (`enableJsonResponse: true`, sem `Mcp-Session-Id`).
+
+- **Ativação:** controlado por `MCP_ENABLED` (padrão `true`; defina `false` para retornar `HTTP 503`).
+- **Autenticação:** Personal Access Tokens (`Authorization: Bearer fm_...`) gerenciados em **`/account` → MCP Remoto (Tokens de Acesso)**. Apenas o hash SHA-256 e o prefixo mascarado são armazenados no PostgreSQL.
+- **Permissões e Escopo:**
+  - `READ` (padrão): expõe **12 tools** de consulta (`list_families`, `list_family_people`, `list_accounts`, `list_credit_cards`, `get_invoice_details`, `list_transactions`, `list_categories`, `list_tags`, `list_budgets`, `list_goals`, `get_dashboard_summary`, `get_financial_reports`).
+  - `READ_WRITE`: adiciona **4 tools** de escrita controlada (`create_transaction`, `create_transfer`, `update_transaction`, `delete_transaction`), sempre respeitando RBAC (`VIEWER` bloqueado), regras contábeis ACID, faturas fechadas/pagas e auditoria LGPD.
+  - Contexto: `ALL` (padrão), `PERSONAL`, ou `FAMILY` restrito a um grupo familiar específico.
+- **Segurança:** requisições `GET /mcp` e `DELETE /mcp` retornam `HTTP 405` (`Allow: POST`), origens presentes fora de `ALLOWED_ORIGINS` retornam `HTTP 403` (proteção contra DNS rebinding), e cada requisição executa em uma instância isolada de `McpServer`.
+
+### Exemplo de Configuração para Clientes MCP (Antigravity / Cursor / Claude Code / VS Code)
+
+```json
+{
+  "mcpServers": {
+    "financeiro-familiar": {
+      "type": "http",
+      "url": "http://localhost:3001/mcp",
+      "headers": {
+        "Authorization": "Bearer fm_SEU_TOKEN_AQUI"
+      }
+    }
+  }
+}
+```
+
+---
+
 ## 📜 Licença
 
 Este projeto é disponibilizado sob a licença [MIT](LICENSE).

@@ -7,7 +7,7 @@ Implement these tasks with the `tlc-spec-driven` skill: **activate it by name an
 ---
 
 **Design**: `.specs/features/mcp-remoto-streamable-http/design.md`
-**Status**: Approved
+**Status**: Done
 
 ---
 
@@ -294,8 +294,8 @@ T11 -> T12 -> T13
 **Requirement**: MCP-14
 
 **Done when**:
-- [ ] `README.md` and `docs/SECURITY_SECRETS_GUIDE.md` updated
-- [ ] Full backend (`prisma validate && npm run build && npm test`) and frontend (`npm run lint && npm run build`) checks exit 0
+- [x] `README.md` and `docs/SECURITY_SECRETS_GUIDE.md` updated
+- [x] Full backend (`prisma validate && npm run build && npm test`) and frontend (`npm run lint && npm run build`) checks exit 0
 
 **Tests**: none (docs + full verification gate)
 **Gate**: build
