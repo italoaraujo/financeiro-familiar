@@ -294,18 +294,18 @@
 
 - **Active Feature**: `oauth21-mcp`
 - **Total Tasks**: 13
-- **Completed Tasks**: 0 / 13 (0%)
-- **Status**: **IN PROGRESS**
-- **Build Status**: Spec e tasks criados; iniciando Fase 1
-- **Gates Verified**: Pendente validação inicial de spec e tasks
+- **Completed Tasks**: 13 / 13 (100%)
+- **Status**: **COMPLETE**
+- **Build Status**: Backend `prisma validate` (offline com engines em cache), `npm run build` e suíte Jest aprovada (52 suites, 599/599 testes, +22 novos); Frontend `npm run lint` (0 erros) e `npm run build` Next.js 16.3.8 Turbopack limpos (16 páginas)
+- **Gates Verified**: `validate_spec.py --strict` (0 errors, 0 warnings), `validate_tasks.py` (0 errors), `validate_state.py` (0 errors), Independent Verifier PASS (6/6 mutants killed)
 
 ## Handoff
 
-- **Feature**: .specs/features/mcp-remoto-streamable-http
-- **Phase / Task**: Complete (T1–T13 + gap fix `d43e935` + Independent Verifier PASS)
-- **Completed**: Phase 0 (`038c0e0`), T1 (`b1b398c`), T2 (`749ecb7`), T3 (`903439b`), T4 (`a90db94`), T5 (`19998d7`), T6 (`b450ab0`), T7 (`ef5b2d1`), T8 (`98aab8b`), T9 (`1552d41`), T10 (`81bc99a`), T11 (`68f50e6`), T12 (`e05d409`), T13 (`0fc53ab`), Gap fix (`d43e935`), Independent Verifier (`validation.md`, PASS 9/9 killed)
+- **Feature**: .specs/features/oauth21-mcp
+- **Phase / Task**: Complete (T1–T13 + Independent Verifier PASS)
+- **Completed**: Phase 0 (`f23e25c`), T1 (`23e8a0b`), T2 (`2c4ce63`), T3 (`1649648`), T4 (`46d18ba`), T5 (`8455ffb`), T6 (`3689c75`), T7 (`bff0b91`), T8 (`a68b4a6`), T9 (`2590ffa`), T10 (`9e60491`), T11 (`856a58a`), T12–T13 (`f42d511`), Independent Verifier (`validation.md`, PASS 6/6 killed)
 - **In-progress**: None
-- **Next step**: Revisão do usuário, sincronização do schema no banco via `npx prisma db push` (ou restart do container `api`), teste manual com cliente MCP e autorização explícita para `git push`/merge
+- **Next step**: Revisão do usuário, sincronização do schema no banco via `npx prisma db push` (ou restart do container `api`), teste manual com cliente OAuth 2.1 e autorização explícita para `git push`
 - **Blockers**: none
 - **Uncommitted files**: none
 - **Branch**: feature/mcp
