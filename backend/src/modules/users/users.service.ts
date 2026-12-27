@@ -169,6 +169,7 @@ export class UsersService {
       personalGoals,
       personalTags,
       mcpApiKeys,
+      oauthConnections,
       sharedFamilyContributions,
       auditLogs,
     ] = await Promise.all([
@@ -211,6 +212,28 @@ export class UsersService {
         },
         orderBy: { createdAt: 'desc' },
       }),
+      this.prisma.oAuthConnection.findMany({
+        where: { userId },
+        select: {
+          id: true,
+          clientId: true,
+          familyId: true,
+          permission: true,
+          scopeMode: true,
+          scope: true,
+          resource: true,
+          lastUsedAt: true,
+          revokedAt: true,
+          createdAt: true,
+          client: {
+            select: {
+              clientId: true,
+              clientName: true,
+            },
+          },
+        },
+        orderBy: { createdAt: 'desc' },
+      }),
       this.prisma.transaction.findMany({
         where: { userId, familyId: { not: null } },
         include: { tags: { include: { tag: true } } },
@@ -240,6 +263,7 @@ export class UsersService {
         goals: personalGoals,
         tags: personalTags,
         mcpApiKeys,
+        oauthConnections,
       },
       sharedFamilyContributions,
       auditLogs,
@@ -341,6 +365,8 @@ export class UsersService {
       await tx.userFavoriteAccount.deleteMany({ where: { userId } });
       await tx.userFavoriteCreditCard.deleteMany({ where: { userId } });
       await tx.mcpApiKey.deleteMany({ where: { userId } });
+      await tx.oAuthAuthorizationCode.deleteMany({ where: { userId } });
+      await tx.oAuthConnection.deleteMany({ where: { userId } });
       await tx.familyInvitation.deleteMany({
         where: { OR: [{ invitedById: userId }, { invitedUserId: userId }] },
       });

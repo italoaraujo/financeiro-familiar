@@ -126,4 +126,24 @@ describe('SanitizerUtil - sanitizePayload', () => {
     expect(maskEmail('@dominio.com')).toBe('[REDACTED_EMAIL]');
     expect(maskEmail('a@b.com')).toBe('a***@b.com');
   });
+
+  it('deve redigir segredos OAuth 2.1 (code, code_verifier, refresh_token, access_token, client_secret)', () => {
+    const input = {
+      code: 'auth-code-123',
+      code_verifier: 'verifier-xyz',
+      refresh_token: 'fmor_abc',
+      access_token: 'fmoa_def',
+      client_secret: 'secret-999',
+      grant_type: 'authorization_code',
+    };
+
+    const result = sanitizePayload(input);
+
+    expect(result.code).toBe('[REDACTED]');
+    expect(result.code_verifier).toBe('[REDACTED]');
+    expect(result.refresh_token).toBe('[REDACTED]');
+    expect(result.access_token).toBe('[REDACTED]');
+    expect(result.client_secret).toBe('[REDACTED]');
+    expect(result.grant_type).toBe('authorization_code');
+  });
 });

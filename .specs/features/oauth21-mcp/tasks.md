@@ -106,9 +106,9 @@ T8 -> T9 -> T10 -> T11 -> T12 -> T13
 **Requirement**: OAUTH-03
 
 **Done when**:
-- [ ] OAuth sensitive keys redacted by `sanitizePayload`
-- [ ] `exportUserData` exports `oauthConnections` without hashes; `anonymizeAndDeleteAccount` deletes user codes and connections
-- [ ] `sanitizer.util.spec.ts` and `users.service.spec.ts` pass
+- [x] OAuth sensitive keys redacted by `sanitizePayload`
+- [x] `exportUserData` exports `oauthConnections` without hashes; `anonymizeAndDeleteAccount` deletes user codes and connections
+- [x] `sanitizer.util.spec.ts` and `users.service.spec.ts` pass
 
 **Tests**: unit
 **Gate**: quick

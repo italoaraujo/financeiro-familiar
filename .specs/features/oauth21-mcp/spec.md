@@ -167,7 +167,7 @@ Every ambiguity is resolved or recorded here - nothing is left silently unclear.
 | --- | --- | --- | --- |
 | OAUTH-01 | P1: Configuração, Schema OAuth e LGPD | Phase 1 | Verified |
 | OAUTH-02 | P1: Configuração, Schema OAuth e LGPD | Phase 1 | Verified |
-| OAUTH-03 | P1: Configuração, Schema OAuth e LGPD | Phase 1 | Pending |
+| OAUTH-03 | P1: Configuração, Schema OAuth e LGPD | Phase 1 | Verified |
 | OAUTH-04 | P1: Discovery Metadata e DCR | Phase 2 | Pending |
 | OAUTH-05 | P1: Authorization Code + PKCE + Rotation | Phase 2 | Pending |
 | OAUTH-06 | P1: Discovery Metadata e Controllers | Phase 2 | Pending |

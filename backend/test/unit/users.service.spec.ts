@@ -102,6 +102,13 @@ describe('UsersService (LGPD Rights)', () => {
         findMany: jest.fn().mockResolvedValue([]),
         deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
       },
+      oAuthAuthorizationCode: {
+        deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
+      },
+      oAuthConnection: {
+        findMany: jest.fn().mockResolvedValue([]),
+        deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
+      },
       auditLog: {
         findMany: jest.fn().mockResolvedValue([]),
         updateMany: jest.fn().mockResolvedValue({ count: 2 }),
@@ -279,6 +286,16 @@ describe('UsersService (LGPD Rights)', () => {
           createdAt: new Date('2026-12-01T10:00:00.000Z'),
         },
       ]);
+      prisma.oAuthConnection.findMany.mockResolvedValue([
+        {
+          id: 'conn-1',
+          clientId: 'client-1',
+          permission: 'READ',
+          scopeMode: 'ALL',
+          scope: 'mcp:read',
+          client: { clientId: 'client-1', clientName: 'Claude Web' },
+        },
+      ]);
 
       const bundle = await service.exportUserData('user-1');
 
@@ -289,6 +306,8 @@ describe('UsersService (LGPD Rights)', () => {
       expect(bundle.personalData.transactions).toEqual([{ id: 'tx-personal', description: 'Mercado' }]);
       expect(bundle.personalData.mcpApiKeys).toHaveLength(1);
       expect((bundle.personalData.mcpApiKeys[0] as any).tokenHash).toBeUndefined();
+      expect(bundle.personalData.oauthConnections).toHaveLength(1);
+      expect((bundle.personalData.oauthConnections[0] as any).tokens).toBeUndefined();
       expect(prisma.mcpApiKey.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
           where: { userId: 'user-1' },
@@ -360,6 +379,12 @@ describe('UsersService (LGPD Rights)', () => {
         where: { userId: 'user-1', familyId: null },
       });
       expect(prisma.mcpApiKey.deleteMany).toHaveBeenCalledWith({
+        where: { userId: 'user-1' },
+      });
+      expect(prisma.oAuthAuthorizationCode.deleteMany).toHaveBeenCalledWith({
+        where: { userId: 'user-1' },
+      });
+      expect(prisma.oAuthConnection.deleteMany).toHaveBeenCalledWith({
         where: { userId: 'user-1' },
       });
       expect(prisma.transaction.updateMany).toHaveBeenCalledWith({
