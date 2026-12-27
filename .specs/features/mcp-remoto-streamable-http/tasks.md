@@ -260,8 +260,8 @@ T11 -> T12 -> T13
 **Requirement**: MCP-11, MCP-12
 
 **Done when**:
-- [ ] All Streamable HTTP protocol, auth, origin, feature flag, and concurrency assertions pass
-- [ ] Phase 3 build gate (`cd backend && npm run build && npm test`) exits 0
+- [x] All Streamable HTTP protocol, auth, origin, feature flag, and concurrency assertions pass
+- [x] Phase 3 build gate (`cd backend && npm run build && npm test`) exits 0
 
 **Tests**: integration
 **Gate**: build
