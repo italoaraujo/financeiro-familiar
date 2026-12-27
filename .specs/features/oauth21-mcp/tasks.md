@@ -227,9 +227,9 @@ T8 -> T9 -> T10 -> T11 -> T12 -> T13
 **Requirement**: OAUTH-10
 
 **Done when**:
-- [ ] Redirects unauthenticated user to `/login?redirect=...` preserving query string
-- [ ] Approves/denies cleanly and redirects to `redirectUrl`
-- [ ] `cd frontend && npm run lint` exits 0 errors
+- [x] Redirects unauthenticated user to `/login?redirect=...` preserving query string
+- [x] Approves/denies cleanly and redirects to `redirectUrl`
+- [x] `cd frontend && npm run lint` exits 0 errors
 
 **Tests**: none (frontend — lint/build gate)
 **Gate**: build
