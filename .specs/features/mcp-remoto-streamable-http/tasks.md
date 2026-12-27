@@ -241,10 +241,10 @@ T11 -> T12 -> T13
 **Requirement**: MCP-11
 
 **Done when**:
-- [ ] `POST /mcp` creates fresh `McpServer` + `StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true })` and closes on `res.on('close')`
-- [ ] `GET /mcp` and `DELETE /mcp` return HTTP 405 with `Allow: POST`
-- [ ] `McpModule` registered in `AppModule`
-- [ ] `backend/test/unit/mcp.controller.spec.ts` passes and `npm run build` exits 0
+- [x] `POST /mcp` creates fresh `McpServer` + `StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true })` and closes on `res.on('close')`
+- [x] `GET /mcp` and `DELETE /mcp` return HTTP 405 with `Allow: POST`
+- [x] `McpModule` registered in `AppModule`
+- [x] `backend/test/unit/mcp.controller.spec.ts` passes and `npm run build` exits 0
 
 **Tests**: unit
 **Gate**: quick
