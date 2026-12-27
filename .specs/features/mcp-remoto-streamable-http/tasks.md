@@ -185,10 +185,10 @@ T11 -> T12 -> T13
 **Requirement**: MCP-08
 
 **Done when**:
-- [ ] `McpAuditService` logs `method: 'MCP'`, `metadata.source: 'mcp'`, `toolName`, `tokenId`, `tokenPrefix`, sanitized args, and `[PRIVATE]` masking
-- [ ] `AuditLogInterceptor` skips only `cleanPath === '/mcp'`
-- [ ] `mcp-audit.service.spec.ts` and updated `audit-log.interceptor.spec.ts` pass
-- [ ] Phase 2 build gate (`npm run build && npm test`) passes
+- [x] `McpAuditService` logs `method: 'MCP'`, `metadata.source: 'mcp'`, `toolName`, `tokenId`, `tokenPrefix`, sanitized args, and `[PRIVATE]` masking
+- [x] `AuditLogInterceptor` skips only `cleanPath === '/mcp'`
+- [x] `mcp-audit.service.spec.ts` and updated `audit-log.interceptor.spec.ts` pass
+- [x] Phase 2 build gate (`npm run build && npm test`) passes
 
 **Tests**: unit
 **Gate**: build

@@ -338,4 +338,37 @@ describe('AuditLogInterceptor', () => {
       },
     });
   });
+
+  it('deve ignorar POST /mcp bruto mas continuar auditando POST /mcp/tokens', (done) => {
+    const rawMcpCtx = createMockContext('POST', '/mcp', { jsonrpc: '2.0', method: 'tools/list' });
+    const rawMcpTrailingCtx = createMockContext('POST', '/mcp/?foo=bar', { jsonrpc: '2.0', method: 'initialize' });
+    const tokensCtx = createMockContext('POST', '/mcp/tokens', { name: 'Cursor' }, { id: 'user-1' });
+    const next: CallHandler = { handle: () => of({ ok: true }) };
+
+    interceptor.intercept(rawMcpCtx, next).subscribe({
+      next: () => {
+        expect(auditLogsService.createLog).not.toHaveBeenCalled();
+
+        interceptor.intercept(rawMcpTrailingCtx, next).subscribe({
+          next: () => {
+            expect(auditLogsService.createLog).not.toHaveBeenCalled();
+
+            interceptor.intercept(tokensCtx, next).subscribe({
+              next: () => {
+                expect(auditLogsService.createLog).toHaveBeenCalledTimes(1);
+                expect(auditLogsService.createLog).toHaveBeenCalledWith(
+                  expect.objectContaining({
+                    method: 'POST',
+                    endpoint: '/mcp/tokens',
+                    action: AuditAction.CREATE,
+                  }),
+                );
+                done();
+              },
+            });
+          },
+        });
+      },
+    });
+  });
 });
