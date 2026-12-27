@@ -89,8 +89,8 @@ T8 -> T9 -> T10 -> T11 -> T12 -> T13
 **Requirement**: OAUTH-02
 
 **Done when**:
-- [ ] All 4 models and relations added with SHA-256 hash columns and indexes
-- [ ] `prisma validate`, `prisma generate`, and `npm run build` exit 0
+- [x] All 4 models and relations added with SHA-256 hash columns and indexes
+- [x] `prisma validate`, `prisma generate`, and `npm run build` exit 0
 
 **Tests**: none (schema — build gate only)
 **Gate**: build

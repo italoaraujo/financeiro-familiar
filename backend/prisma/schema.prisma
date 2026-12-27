@@ -100,6 +100,8 @@ model User {
   favoriteAccounts    UserFavoriteAccount[]
   favoriteCreditCards UserFavoriteCreditCard[]
   mcpApiKeys          McpApiKey[]
+  oauthAuthCodes      OAuthAuthorizationCode[]
+  oauthConnections    OAuthConnection[]
 
   @@map("users")
 }
@@ -124,8 +126,10 @@ model Family {
   goals        Goal[]
   people       Person[]
   auditLogs    AuditLog[]
-  tags         Tag[]
-  mcpApiKeys   McpApiKey[]
+  tags             Tag[]
+  mcpApiKeys       McpApiKey[]
+  oauthAuthCodes   OAuthAuthorizationCode[]
+  oauthConnections OAuthConnection[]
 
   @@map("families")
 }
@@ -583,6 +587,93 @@ model McpApiKey {
   @@index([userId, revokedAt])
   @@index([familyId])
   @@map("mcp_api_keys")
+}
+
+model OAuthClient {
+  id                      String                   @id @default(uuid()) @db.Uuid
+  clientId                String                   @unique @map("client_id") @db.VarChar(100)
+  clientName              String                   @map("client_name") @db.VarChar(150)
+  redirectUris            String[]                 @map("redirect_uris")
+  grantTypes              String[]                 @default(["authorization_code", "refresh_token"]) @map("grant_types")
+  tokenEndpointAuthMethod String                   @default("none") @map("token_endpoint_auth_method") @db.VarChar(50)
+  scope                   String                   @default("mcp:read mcp:write") @db.VarChar(255)
+  lastUsedAt              DateTime?                @map("last_used_at") @db.Timestamptz
+  createdAt               DateTime                 @default(now()) @map("created_at") @db.Timestamptz
+
+  authCodes               OAuthAuthorizationCode[]
+  connections             OAuthConnection[]
+
+  @@map("oauth_clients")
+}
+
+model OAuthAuthorizationCode {
+  id                  String             @id @default(uuid()) @db.Uuid
+  codeHash            String             @unique @map("code_hash") @db.VarChar(64)
+  clientId            String             @map("client_id") @db.VarChar(100)
+  userId              String             @map("user_id") @db.Uuid
+  familyId            String?            @map("family_id") @db.Uuid
+  redirectUri         String             @map("redirect_uri") @db.Text
+  codeChallenge       String             @map("code_challenge") @db.VarChar(128)
+  codeChallengeMethod String             @default("S256") @map("code_challenge_method") @db.VarChar(10)
+  scope               String             @db.VarChar(255)
+  permission          McpTokenPermission @default(READ)
+  scopeMode           McpTokenScopeMode  @default(ALL) @map("scope_mode")
+  resource            String?            @db.Text
+  expiresAt           DateTime           @map("expires_at") @db.Timestamptz
+  usedAt              DateTime?          @map("used_at") @db.Timestamptz
+  connectionId        String?            @map("connection_id") @db.Uuid
+  createdAt           DateTime           @default(now()) @map("created_at") @db.Timestamptz
+
+  client              OAuthClient        @relation(fields: [clientId], references: [clientId], onDelete: Cascade)
+  user                User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  family              Family?            @relation(fields: [familyId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([clientId])
+  @@index([expiresAt])
+  @@map("oauth_authorization_codes")
+}
+
+model OAuthConnection {
+  id         String             @id @default(uuid()) @db.Uuid
+  userId     String             @map("user_id") @db.Uuid
+  clientId   String             @map("client_id") @db.VarChar(100)
+  familyId   String?            @map("family_id") @db.Uuid
+  permission McpTokenPermission @default(READ)
+  scopeMode  McpTokenScopeMode  @default(ALL) @map("scope_mode")
+  scope      String             @db.VarChar(255)
+  resource   String?            @db.Text
+  lastUsedAt DateTime?          @map("last_used_at") @db.Timestamptz
+  revokedAt  DateTime?          @map("revoked_at") @db.Timestamptz
+  createdAt  DateTime           @default(now()) @map("created_at") @db.Timestamptz
+
+  user       User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  client     OAuthClient        @relation(fields: [clientId], references: [clientId], onDelete: Cascade)
+  family     Family?            @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  tokens     OAuthToken[]
+
+  @@index([userId, revokedAt])
+  @@index([clientId])
+  @@map("oauth_connections")
+}
+
+model OAuthToken {
+  id                    String          @id @default(uuid()) @db.Uuid
+  connectionId          String          @map("connection_id") @db.Uuid
+  accessTokenHash       String          @unique @map("access_token_hash") @db.VarChar(64)
+  accessTokenPrefix     String          @map("access_token_prefix") @db.VarChar(16)
+  accessTokenExpiresAt  DateTime        @map("access_token_expires_at") @db.Timestamptz
+  refreshTokenHash      String          @unique @map("refresh_token_hash") @db.VarChar(64)
+  refreshTokenExpiresAt DateTime        @map("refresh_token_expires_at") @db.Timestamptz
+  rotatedAt             DateTime?       @map("rotated_at") @db.Timestamptz
+  revokedAt             DateTime?       @map("revoked_at") @db.Timestamptz
+  createdAt             DateTime        @default(now()) @map("created_at") @db.Timestamptz
+
+  connection            OAuthConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+
+  @@index([connectionId])
+  @@index([accessTokenExpiresAt])
+  @@map("oauth_tokens")
 }
 
 
