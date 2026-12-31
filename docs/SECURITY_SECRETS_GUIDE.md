@@ -127,3 +127,21 @@ docker run -v $(pwd):/path zricethezav/gitleaks:latest detect --source="/path" -
    Para implantações corporativas em nuvem (AWS, GCP, Azure, Kubernetes), prefira injetar segredos dinamicamente a partir de cofres seguros (AWS Secrets Manager, HashiCorp Vault, Doppler) em vez de persistir arquivos `.env` estáticos em disco.
 3. **Auditoria de Acesso**:
    Monitore acessos ao servidor e retenha logs de modificação de arquivos de configuração sensíveis.
+
+---
+
+## 6. Tokens de Acesso MCP Remoto (`McpApiKey`)
+
+Os clientes MCP remotos autenticam no endpoint `POST /mcp` por meio de Personal Access Tokens individuais gerenciados em `/account`.
+
+### 6.1. Entropia e Armazenamento
+- Formato: `fm_` seguido de 64 caracteres hexadecimais (256 bits via `crypto.randomBytes(32)`).
+- Apenas o hash SHA-256 (`tokenHash`) e o prefixo mascarado (`tokenPrefix`, 11 caracteres) são gravados na tabela `mcp_api_keys`. O segredo em texto plano é exibido uma única vez no momento da criação.
+- Limite máximo de **20 tokens ativos** por usuário e rate limit de **10 criações por minuto** em `POST /mcp/tokens`.
+
+### 6.2. Menor Privilégio, Rotação e Revogação
+- **Permissão mínima:** prefira `READ` para assistentes de consulta e habilite `READ_WRITE` apenas quando o fluxo exigir criação/edição/exclusão de lançamentos.
+- **Escopo mínimo:** quando um agente atuar em um único contexto, restrinja o token para `PERSONAL` ou para uma `FAMILY` específica.
+- **Expiração e rotação:** adote expiração recomendada de **90 dias**. Para rotacionar sem indisponibilidade, gere um novo token em `/account`, atualize o cliente MCP e revogue imediatamente o token anterior.
+- **Revogação e emergência:** a revogação em `/account` (ou `DELETE /mcp/tokens/:id`) invalida o token instantaneamente (`HTTP 401`). Em caso de incidente global, desative o endpoint imediatamente definindo `MCP_ENABLED=false` no `.env` e reiniciando o serviço `api` (`HTTP 503`).
+- **LGPD:** a exportação `GET /users/me/export` inclui apenas metadados seguros dos tokens (sem `tokenHash`), e o encerramento de conta (`DELETE /users/me`) remove fisicamente todos os tokens do titular.

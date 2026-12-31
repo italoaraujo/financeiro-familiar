@@ -274,23 +274,31 @@
 - **Date**: 2026-12-04
 - **Status**: active
 
+### AD-035
+- **Decision**: Integrar o servidor MCP Remoto diretamente ao backend NestJS (`McpModule` em `/mcp`) usando transporte Streamable HTTP em modo stateless (`StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true })`, `McpServer` novo por requisição, `GET`/`DELETE` retornando `405 Allow: POST`), autenticação via Personal Access Tokens (`McpApiKey`, formato `fm_<64 hex>`, persistindo apenas SHA-256 `tokenHash` e `tokenPrefix`), permissões `READ`/`READ_WRITE`, escopo `ALL`/`PERSONAL`/`FAMILY`, proteção DNS rebinding por validação de `Origin` quando presente, feature flag `MCP_ENABLED=true` por padrão, auditoria no nível MCP (`McpAuditService` + bypass seletivo de `/mcp` no `AuditLogInterceptor`) e gestão self-service em `/account`.
+- **Reason**: Permite integração segura de clientes MCP remotos (Antigravity, Claude Code, Cursor, VS Code, scripts) reutilizando integralmente Services, transações ACID, RBAC (`VIEWER`), soft delete e conformidade LGPD sem introduzir novo serviço ou estado compartilhado entre requisições.
+- **Trade-off**: Clientes web que exigem OAuth 2.1 + DCR (ex.: conectores nativos Claude.ai/ChatGPT) não são atendidos diretamente por PATs e ficam registrados para evolução futura.
+- **Scope**: `backend/prisma/schema.prisma`, `backend/src/modules/mcp/`, `backend/src/common/utils/mcp.util.ts`, `backend/src/common/interceptors/audit-log.interceptor.ts`, `backend/src/modules/users/users.service.ts`, `frontend/src/components/account/McpTokensSection.tsx`, `frontend/src/app/account/page.tsx`, `.env.example`, `docker-compose.yml`, `README.md`, `docs/SECURITY_SECRETS_GUIDE.md`.
+- **Date**: 2026-12-26
+- **Status**: active
+
 ## Current Execution State
 
-- **Active Feature**: `adequacao-lgpd`
-- **Total Tasks**: 14
-- **Completed Tasks**: 14 / 14 (100%)
+- **Active Feature**: `mcp-remoto-streamable-http`
+- **Total Tasks**: 13
+- **Completed Tasks**: 13 / 13 (100%)
 - **Status**: **COMPLETE**
-- **Build Status**: Backend `prisma validate` e `npm run build` limpos; suíte Jest aprovada (38 suites, 506/506 testes, +59 novos); Frontend `npm run lint` (0 erros) e `npm run build` Next.js 16.3.8 Turbopack limpos (15 páginas)
-- **Gates Verified**: `validate_spec.py --strict` (0 errors, 0 warnings), `validate_tasks.py` (0 errors), `validate_state.py` (0 errors), Discrimination Sensor (6/6 killed)
+- **Build Status**: Backend `prisma validate` (offline com engines em cache), `npm run build` e suíte Jest aprovada (47 suites, 577/577 testes, +71 novos); Frontend `npm run lint` (0 erros) e `npm run build` Next.js 16.3.8 Turbopack limpos (15 páginas)
+- **Gates Verified**: `validate_spec.py --strict` (0 errors, 0 warnings), `validate_tasks.py` (0 errors), `validate_state.py` (0 errors), Independent Verifier PASS (9/9 mutants killed)
 
 ## Handoff
 
-- **Feature**: .specs/features/adequacao-lgpd
-- **Phase / Task**: Phase 5 / T14 (All 14 tasks complete & Independent Verifier PASS)
-- **Completed**: T1 (`f0397e9`), T2 (`ae2c4be`), T3 (`b607aa7`), T4 (`f787aaa`), T5 (`88d16d2`), T6 (`d960bbd`), T7 (`bd54169`), T8 (`eac6d1b`), T9 (`1ecb35a`), T10 (`058fc6b`), T11 (`962c215`), T12 (`2785aa6`), T13 (`3989238`), T14 (`2ee2dfe`), Independent Verifier (`validation.md`, PASS 6/6 killed)
+- **Feature**: .specs/features/mcp-remoto-streamable-http
+- **Phase / Task**: Complete (T1–T13 + gap fix `d43e935` + Independent Verifier PASS)
+- **Completed**: Phase 0 (`038c0e0`), T1 (`b1b398c`), T2 (`749ecb7`), T3 (`903439b`), T4 (`a90db94`), T5 (`19998d7`), T6 (`b450ab0`), T7 (`ef5b2d1`), T8 (`98aab8b`), T9 (`1552d41`), T10 (`81bc99a`), T11 (`68f50e6`), T12 (`e05d409`), T13 (`0fc53ab`), Gap fix (`d43e935`), Independent Verifier (`validation.md`, PASS 9/9 killed)
 - **In-progress**: None
-- **Next step**: Revisão do usuário, sincronização do schema no banco via `prisma db push` (ou restart do container `api`), e push/merge conforme autorizado
+- **Next step**: Revisão do usuário, sincronização do schema no banco via `npx prisma db push` (ou restart do container `api`), teste manual com cliente MCP e autorização explícita para `git push`/merge
 - **Blockers**: none
 - **Uncommitted files**: none
-- **Branch**: feature/lgpd
+- **Branch**: feature/mcp
 

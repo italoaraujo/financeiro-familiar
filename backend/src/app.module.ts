@@ -16,6 +16,7 @@ import { GoalsModule } from './modules/goals/goals.module';
 import { ReportsModule } from './modules/reports/reports.module';
 import { AuditLogsModule } from './modules/audit-logs/audit-logs.module';
 import { TagsModule } from './modules/tags/tags.module';
+import { McpModule } from './modules/mcp/mcp.module';
 
 @Module({
   imports: [
@@ -38,6 +39,7 @@ import { TagsModule } from './modules/tags/tags.module';
     ReportsModule,
     AuditLogsModule,
     TagsModule,
+    McpModule,
   ],
   controllers: [AppController],
   providers: [
