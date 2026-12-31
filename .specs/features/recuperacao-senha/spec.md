@@ -157,7 +157,7 @@ Each requirement gets a unique ID for tracking across design, tasks, and validat
 | PWD-09 | P1: Validação, Redefinição e Sessões | Phase 2 | Verified |
 | PWD-10 | P1: Validação, Redefinição e Sessões | Phase 2 | Verified |
 | PWD-11 | P1: Validação, Redefinição e Sessões | Phase 2 | Verified |
-| PWD-12 | P1: Validação, Redefinição e Sessões | Phase 3 | Implementing |
+| PWD-12 | P1: Validação, Redefinição e Sessões | Phase 3 | Verified |
 
 **ID format:** `[CATEGORY]-[NUMBER]` (`MAIL-01`..`MAIL-06`, `PWD-01`..`PWD-12`)
 

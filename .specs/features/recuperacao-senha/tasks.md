@@ -390,11 +390,11 @@ T13
 
 **Done when**:
 
-- [ ] Lê `token` via `useSearchParams()` dentro de `<Suspense>` e limpa a barra de endereço com `window.history.replaceState({}, '', '/reset-password')`
-- [ ] Valida token via `POST /auth/reset-password/validate`; exibe tela de link inválido/expirado com link para `/forgot-password` quando inválido
-- [ ] Exibe checklist em tempo real das 8 regras e validação de confirmação de senha
-- [ ] Ao concluir `POST /auth/reset-password`, redireciona para `/login?passwordReset=1` sem auto-login
-- [ ] Gate check passes: `cd frontend && npm run lint && npm run build`
+- [x] Lê `token` via `useSearchParams()` dentro de `<Suspense>` e limpa a barra de endereço com `window.history.replaceState({}, '', '/reset-password')`
+- [x] Valida token via `POST /auth/reset-password/validate`; exibe tela de link inválido/expirado com link para `/forgot-password` quando inválido
+- [x] Exibe checklist em tempo real das 8 regras e validação de confirmação de senha
+- [x] Ao concluir `POST /auth/reset-password`, redireciona para `/login?passwordReset=1` sem auto-login
+- [x] Gate check passes: `cd frontend && npm run lint && npm run build`
 
 **Tests**: none
 **Gate**: build
