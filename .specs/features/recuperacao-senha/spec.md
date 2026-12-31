@@ -151,7 +151,7 @@ Each requirement gets a unique ID for tracking across design, tasks, and validat
 | PWD-03 | P1: Solicitação de Recuperação de Senha | Phase 2 | Verified |
 | PWD-04 | P1: Solicitação de Recuperação de Senha | Phase 2 | Verified |
 | PWD-05 | P1: Solicitação de Recuperação de Senha | Phase 2 | Verified |
-| PWD-06 | P1: Solicitação de Recuperação de Senha | Phase 3 | Implementing |
+| PWD-06 | P1: Solicitação de Recuperação de Senha | Phase 3 | Verified |
 | PWD-07 | P1: Validação, Redefinição e Sessões | Phase 2 | Verified |
 | PWD-08 | P1: Validação, Redefinição e Sessões | Phase 2 | Verified |
 | PWD-09 | P1: Validação, Redefinição e Sessões | Phase 2 | Verified |

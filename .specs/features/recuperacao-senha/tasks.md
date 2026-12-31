@@ -363,10 +363,10 @@ T13
 
 **Done when**:
 
-- [ ] Checa `passwordResetEnabled` e exibe estado amigável quando indisponível
-- [ ] Submete `POST /auth/forgot-password` com e-mail, exibe confirmação neutra e contagem regressiva de 60s
-- [ ] Inclui link de retorno para `/login`, versão `v{APP_VERSION}` e link `/privacy`
-- [ ] Gate check passes: `cd frontend && npm run lint && npm run build`
+- [x] Checa `passwordResetEnabled` e exibe estado amigável quando indisponível
+- [x] Submete `POST /auth/forgot-password` com e-mail, exibe confirmação neutra e contagem regressiva de 60s
+- [x] Inclui link de retorno para `/login`, versão `v{APP_VERSION}` e link `/privacy`
+- [x] Gate check passes: `cd frontend && npm run lint && npm run build`
 
 **Tests**: none
 **Gate**: build
