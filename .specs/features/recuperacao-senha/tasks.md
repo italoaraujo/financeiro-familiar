@@ -112,11 +112,11 @@ T13
 
 **Done when**:
 
-- [ ] `mail.types.ts` exporta `MailSendOptions`, `MailSendResult`, `MailProvider`, `MailDriver`
-- [ ] `base-layout.template.ts` exporta `escapeHtml` e `renderBaseEmailLayout`
-- [ ] `password-reset.template.ts` exporta `renderPasswordResetEmail` e `renderPasswordChangedEmail` gerando `{ subject, html, text }`
-- [ ] `backend/test/unit/mail-templates.spec.ts` verifica escape XSS, link/tempo de expiração e corpo texto puro
-- [ ] Gate check passes: `cd backend && npm test -- mail-templates.spec.ts`
+- [x] `mail.types.ts` exporta `MailSendOptions`, `MailSendResult`, `MailProvider`, `MailDriver`
+- [x] `base-layout.template.ts` exporta `escapeHtml` e `renderBaseEmailLayout`
+- [x] `password-reset.template.ts` exporta `renderPasswordResetEmail` e `renderPasswordChangedEmail` gerando `{ subject, html, text }`
+- [x] `backend/test/unit/mail-templates.spec.ts` verifica escape XSS, link/tempo de expiração e corpo texto puro
+- [x] Gate check passes: `cd backend && npm test -- mail-templates.spec.ts`
 
 **Tests**: unit
 **Gate**: quick
