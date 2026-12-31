@@ -3,11 +3,9 @@ import * as bcrypt from 'bcrypt';
 import * as crypto from 'crypto';
 import {
   INVALID_RESET_TOKEN_MESSAGE,
-  NEUTRAL_RESET_REQUEST_MESSAGE,
   PASSWORD_RESET_SUCCESS_MESSAGE,
   PasswordResetService,
   RESET_COOLDOWN_MS,
-  RESET_TOKEN_TTL_MINUTES,
 } from '../../src/modules/auth/password-reset.service';
 
 function sha256(value: string): string {
@@ -109,7 +107,10 @@ describe('PasswordResetService (PWD-02, PWD-03, PWD-04, PWD-07, PWD-08, PWD-09, 
 
       const result = await service.requestPasswordReset('  UNKNOWN@Example.com ');
 
-      expect(result).toEqual({ message: NEUTRAL_RESET_REQUEST_MESSAGE });
+      expect(result).toEqual({
+        message:
+          'Se o e-mail informado estiver cadastrado, você receberá um link para redefinir sua senha em instantes.',
+      });
       expect(prisma.user.findUnique).toHaveBeenCalledWith({
         where: { email: 'unknown@example.com' },
       });
@@ -125,7 +126,10 @@ describe('PasswordResetService (PWD-02, PWD-03, PWD-04, PWD-07, PWD-08, PWD-09, 
 
       const result = await service.requestPasswordReset('maria@example.com');
 
-      expect(result).toEqual({ message: NEUTRAL_RESET_REQUEST_MESSAGE });
+      expect(result).toEqual({
+        message:
+          'Se o e-mail informado estiver cadastrado, você receberá um link para redefinir sua senha em instantes.',
+      });
       expect(prisma.passwordResetToken.create).not.toHaveBeenCalled();
       expect(mailService.sendPasswordResetEmail).not.toHaveBeenCalled();
     });
@@ -139,7 +143,10 @@ describe('PasswordResetService (PWD-02, PWD-03, PWD-04, PWD-07, PWD-08, PWD-09, 
 
       const result = await service.requestPasswordReset('maria@example.com');
 
-      expect(result).toEqual({ message: NEUTRAL_RESET_REQUEST_MESSAGE });
+      expect(result).toEqual({
+        message:
+          'Se o e-mail informado estiver cadastrado, você receberá um link para redefinir sua senha em instantes.',
+      });
       expect(prisma.passwordResetToken.create).not.toHaveBeenCalled();
       expect(mailService.sendPasswordResetEmail).not.toHaveBeenCalled();
     });
@@ -152,12 +159,17 @@ describe('PasswordResetService (PWD-02, PWD-03, PWD-04, PWD-07, PWD-08, PWD-09, 
       });
       prisma.passwordResetToken.create.mockResolvedValue({ id: 'prt-new' });
 
+      const beforeMs = Date.now();
       const result = await service.requestPasswordReset(
         '  MARIA@example.com  ',
         '2001:0db8:85a3:0000:0000:8a2e:0370:7334-extra-text',
       );
+      const afterMs = Date.now();
 
-      expect(result).toEqual({ message: NEUTRAL_RESET_REQUEST_MESSAGE });
+      expect(result).toEqual({
+        message:
+          'Se o e-mail informado estiver cadastrado, você receberá um link para redefinir sua senha em instantes.',
+      });
       expect(prisma.passwordResetToken.updateMany).toHaveBeenCalledWith({
         where: { userId: 'user-1', usedAt: null },
         data: { usedAt: expect.any(Date) },
@@ -167,11 +179,15 @@ describe('PasswordResetService (PWD-02, PWD-03, PWD-04, PWD-07, PWD-08, PWD-09, 
       expect(createArg.userId).toBe('user-1');
       expect(createArg.tokenHash).toMatch(/^[0-9a-f]{64}$/);
       expect(createArg.requestedIp).toHaveLength(45);
+      expect(createArg.expiresAt).toBeInstanceOf(Date);
+      const expectedTtlMs = 30 * 60 * 1000;
+      expect(createArg.expiresAt.getTime()).toBeGreaterThanOrEqual(beforeMs + expectedTtlMs);
+      expect(createArg.expiresAt.getTime()).toBeLessThanOrEqual(afterMs + expectedTtlMs);
 
       const emailArg = mailService.sendPasswordResetEmail.mock.calls[0][0];
       expect(emailArg.to).toBe('maria@example.com');
       expect(emailArg.userName).toBe('Maria Silva');
-      expect(emailArg.expiresInMinutes).toBe(RESET_TOKEN_TTL_MINUTES);
+      expect(emailArg.expiresInMinutes).toBe(30);
       expect(emailArg.idempotencyKey).toBe('password-reset/prt-new');
 
       const match = emailArg.resetUrl.match(
@@ -190,7 +206,10 @@ describe('PasswordResetService (PWD-02, PWD-03, PWD-04, PWD-07, PWD-08, PWD-09, 
 
       const result = await service.requestPasswordReset('maria@example.com');
 
-      expect(result).toEqual({ message: NEUTRAL_RESET_REQUEST_MESSAGE });
+      expect(result).toEqual({
+        message:
+          'Se o e-mail informado estiver cadastrado, você receberá um link para redefinir sua senha em instantes.',
+      });
       const logged = errorSpy.mock.calls.flat().map(String).join('\n');
       expect(logged).toContain('m***@example.com');
       expect(logged).not.toContain('maria@example.com');
