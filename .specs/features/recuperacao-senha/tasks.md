@@ -222,13 +222,13 @@ T13
 
 **Done when**:
 
-- [ ] `SENSITIVE_KEYS` inclui `'resettoken'` em `sanitizer.util.ts`
-- [ ] `AuthService.generateToken` inclui `tokenVersion` no payload JWT
-- [ ] `JwtStrategy.validate` rejeita com `UnauthorizedException` quando `(payload.tokenVersion ?? 0) !== (user.tokenVersion ?? 0)`
-- [ ] `UsersService.changePassword` incrementa `tokenVersion: { increment: 1 }`
-- [ ] `UsersService.anonymizeAccount` remove `passwordResetToken` do usuário
-- [ ] Testes `auth-security.spec.ts`, `auth.service.spec.ts`, `users.service.spec.ts` e `sanitizer.util.spec.ts` atualizados e passando
-- [ ] Gate check passes: `cd backend && npm test -- auth-security auth.service users.service sanitizer.util`
+- [x] `SENSITIVE_KEYS` inclui `'resettoken'` em `sanitizer.util.ts`
+- [x] `AuthService.generateToken` inclui `tokenVersion` no payload JWT
+- [x] `JwtStrategy.validate` rejeita com `UnauthorizedException` quando `(payload.tokenVersion ?? 0) !== (user.tokenVersion ?? 0)`
+- [x] `UsersService.changePassword` incrementa `tokenVersion: { increment: 1 }`
+- [x] `UsersService.anonymizeAccount` remove `passwordResetToken` do usuário
+- [x] Testes `auth-security.spec.ts`, `auth.service.spec.ts`, `users.service.spec.ts` e `sanitizer.util.spec.ts` atualizados e passando
+- [x] Gate check passes: `cd backend && npm test -- auth-security auth.service users.service sanitizer.util`
 
 **Tests**: unit
 **Gate**: quick

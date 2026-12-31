@@ -150,7 +150,10 @@ export class UsersService {
     const newHash = await bcrypt.hash(dto.newPassword, 10);
     await this.prisma.user.update({
       where: { id: userId },
-      data: { passwordHash: newHash },
+      data: {
+        passwordHash: newHash,
+        tokenVersion: { increment: 1 },
+      },
     });
   }
 
@@ -341,6 +344,7 @@ export class UsersService {
       await tx.userFavoriteAccount.deleteMany({ where: { userId } });
       await tx.userFavoriteCreditCard.deleteMany({ where: { userId } });
       await tx.mcpApiKey.deleteMany({ where: { userId } });
+      await tx.passwordResetToken.deleteMany({ where: { userId } });
       await tx.familyInvitation.deleteMany({
         where: { OR: [{ invitedById: userId }, { invitedUserId: userId }] },
       });

@@ -174,6 +174,71 @@ describe('JWT Security Configuration (SEC-CRIT-03)', () => {
       ).rejects.toThrow(new UnauthorizedException('Usuário não encontrado ou sessão expirada'));
     });
 
+    it('should reject JWT when tokenVersion differs from user.tokenVersion', async () => {
+      const mockReq = {
+        headers: {
+          authorization: 'Bearer valid.jwt.token',
+        },
+      };
+
+      mockUsersService.findById.mockResolvedValue({
+        id: 'user-1',
+        email: 'user@test.com',
+        name: 'User Test',
+        passwordHash: 'hashedpassword',
+        tokenVersion: 2,
+      });
+
+      await expect(
+        jwtStrategy.validate(mockReq, {
+          sub: 'user-1',
+          email: 'user@test.com',
+          tokenVersion: 1,
+        }),
+      ).rejects.toThrow(
+        new UnauthorizedException('Sessão expirada após alteração de senha. Faça login novamente.'),
+      );
+
+      // Token legado sem tokenVersion (tratado como 0) também deve ser rejeitado após incremento
+      await expect(
+        jwtStrategy.validate(mockReq, {
+          sub: 'user-1',
+          email: 'user@test.com',
+        }),
+      ).rejects.toThrow(
+        new UnauthorizedException('Sessão expirada após alteração de senha. Faça login novamente.'),
+      );
+    });
+
+    it('should accept JWT when tokenVersion matches user.tokenVersion', async () => {
+      const mockReq = {
+        headers: {
+          authorization: 'Bearer valid.jwt.token',
+        },
+      };
+
+      mockUsersService.findById.mockResolvedValue({
+        id: 'user-1',
+        email: 'user@test.com',
+        name: 'User Test',
+        passwordHash: 'hashedpassword',
+        tokenVersion: 2,
+      });
+
+      const result = await jwtStrategy.validate(mockReq, {
+        sub: 'user-1',
+        email: 'user@test.com',
+        tokenVersion: 2,
+      });
+
+      expect(result).toEqual({
+        id: 'user-1',
+        email: 'user@test.com',
+        name: 'User Test',
+        tokenVersion: 2,
+      });
+    });
+
     it('should revoke token and return success message in AuthController.logout', async () => {
       const mockAuthService = {} as any;
       const controller = new AuthController(mockAuthService, blacklistService);
