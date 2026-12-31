@@ -53,6 +53,7 @@ describe('TransactionsService', () => {
       transaction: {
         create: jest.fn(),
         findUnique: jest.fn(),
+        findFirst: jest.fn(),
         update: jest.fn(),
         updateMany: jest.fn(),
         delete: jest.fn(),
@@ -1580,6 +1581,389 @@ describe('TransactionsService', () => {
       expect(prisma.transaction.groupBy).toHaveBeenCalledWith(
         expect.objectContaining({ take: 20 }),
       );
+    });
+  });
+
+  describe('getLastByDescription (autocomplete autofill)', () => {
+    it('should query by createdAt DESC, id DESC and return EXPENSE with active ACCOUNT and tags (AFILL-01, AFILL-03)', async () => {
+      prisma.transaction.findFirst.mockResolvedValueOnce({
+        id: 'tx-10',
+        description: 'Supermercado',
+        type: TransactionType.EXPENSE,
+        accountId: 'acc-1',
+        creditCardId: null,
+        destinationAccountId: null,
+        category: { id: 'cat-1', deletedAt: null },
+        account: { id: 'acc-1', isArchived: false, deletedAt: null },
+        destinationAccount: null,
+        creditCard: null,
+        tags: [
+          { tag: { name: 'mercado', deletedAt: null } },
+          { tag: { name: 'casa', deletedAt: null } },
+        ],
+      });
+
+      const result = await service.getLastByDescription('user-1', {
+        type: TransactionType.EXPENSE,
+        description: 'Supermercado',
+      });
+
+      expect(prisma.transaction.findFirst).toHaveBeenCalledWith({
+        where: {
+          type: TransactionType.EXPENSE,
+          deletedAt: null,
+          description: 'Supermercado',
+          userId: 'user-1',
+          familyId: null,
+          OR: [{ isPrivate: false }, { userId: 'user-1' }],
+        },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        include: {
+          category: { select: { id: true, deletedAt: true } },
+          account: { select: { id: true, isArchived: true, deletedAt: true } },
+          destinationAccount: { select: { id: true, isArchived: true, deletedAt: true } },
+          creditCard: { select: { id: true, isActive: true, deletedAt: true } },
+          tags: { include: { tag: { select: { name: true, deletedAt: true } } } },
+        },
+      });
+      expect(result).toEqual({
+        found: true,
+        description: 'Supermercado',
+        type: TransactionType.EXPENSE,
+        categoryId: 'cat-1',
+        paymentMode: 'ACCOUNT',
+        accountId: 'acc-1',
+        destinationAccountId: null,
+        creditCardId: null,
+        tags: ['mercado', 'casa'],
+      });
+    });
+
+    it('should return EXPENSE with active CARD and paymentMode CARD (AFILL-03)', async () => {
+      prisma.transaction.findFirst.mockResolvedValueOnce({
+        id: 'tx-11',
+        description: 'Farmácia',
+        type: TransactionType.EXPENSE,
+        accountId: null,
+        creditCardId: 'card-1',
+        destinationAccountId: null,
+        category: { id: 'cat-saude', deletedAt: null },
+        account: null,
+        destinationAccount: null,
+        creditCard: { id: 'card-1', isActive: true, deletedAt: null },
+        tags: [{ tag: { name: 'saude', deletedAt: null } }],
+      });
+
+      const result = await service.getLastByDescription('user-1', {
+        type: TransactionType.EXPENSE,
+        description: 'Farmácia',
+      });
+
+      expect(result).toEqual({
+        found: true,
+        description: 'Farmácia',
+        type: TransactionType.EXPENSE,
+        categoryId: 'cat-saude',
+        paymentMode: 'CARD',
+        accountId: null,
+        destinationAccountId: null,
+        creditCardId: 'card-1',
+        tags: ['saude'],
+      });
+    });
+
+    it('should return INCOME with active category, ACCOUNT and tags (AFILL-04)', async () => {
+      prisma.transaction.findFirst.mockResolvedValueOnce({
+        id: 'tx-12',
+        description: 'Salário',
+        type: TransactionType.INCOME,
+        accountId: 'acc-sal',
+        creditCardId: null,
+        destinationAccountId: null,
+        category: { id: 'cat-sal', deletedAt: null },
+        account: { id: 'acc-sal', isArchived: false, deletedAt: null },
+        destinationAccount: null,
+        creditCard: null,
+        tags: [{ tag: { name: 'mensal', deletedAt: null } }],
+      });
+
+      const result = await service.getLastByDescription('user-1', {
+        type: TransactionType.INCOME,
+        description: 'Salário',
+      });
+
+      expect(result).toEqual({
+        found: true,
+        description: 'Salário',
+        type: TransactionType.INCOME,
+        categoryId: 'cat-sal',
+        paymentMode: 'ACCOUNT',
+        accountId: 'acc-sal',
+        destinationAccountId: null,
+        creditCardId: null,
+        tags: ['mensal'],
+      });
+    });
+
+    it('should return TRANSFER with active source and destination accounts only (AFILL-05)', async () => {
+      prisma.transaction.findFirst.mockResolvedValueOnce({
+        id: 'tx-13',
+        description: 'Reserva',
+        type: TransactionType.TRANSFER,
+        accountId: 'acc-orig',
+        destinationAccountId: 'acc-dest',
+        creditCardId: null,
+        category: { id: 'cat-transfer', deletedAt: null },
+        account: { id: 'acc-orig', isArchived: false, deletedAt: null },
+        destinationAccount: { id: 'acc-dest', isArchived: false, deletedAt: null },
+        creditCard: null,
+        tags: [{ tag: { name: 'ignorar', deletedAt: null } }],
+      });
+
+      const result = await service.getLastByDescription('user-1', {
+        type: TransactionType.TRANSFER,
+        description: 'Reserva',
+      });
+
+      expect(result).toEqual({
+        found: true,
+        description: 'Reserva',
+        type: TransactionType.TRANSFER,
+        categoryId: null,
+        paymentMode: null,
+        accountId: 'acc-orig',
+        destinationAccountId: 'acc-dest',
+        creditCardId: null,
+        tags: [],
+      });
+    });
+
+    it('should return null paymentMode and creditCardId when credit card is archived/inactive while keeping category and tags (AFILL-06)', async () => {
+      prisma.transaction.findFirst.mockResolvedValueOnce({
+        id: 'tx-14',
+        description: 'Streaming',
+        type: TransactionType.EXPENSE,
+        accountId: null,
+        creditCardId: 'card-archived',
+        destinationAccountId: null,
+        category: { id: 'cat-lazer', deletedAt: null },
+        account: null,
+        destinationAccount: null,
+        creditCard: { id: 'card-archived', isActive: false, deletedAt: null },
+        tags: [{ tag: { name: 'assinatura', deletedAt: null } }],
+      });
+
+      const result = await service.getLastByDescription('user-1', {
+        type: TransactionType.EXPENSE,
+        description: 'Streaming',
+      });
+
+      expect(result).toEqual({
+        found: true,
+        description: 'Streaming',
+        type: TransactionType.EXPENSE,
+        categoryId: 'cat-lazer',
+        paymentMode: null,
+        accountId: null,
+        destinationAccountId: null,
+        creditCardId: null,
+        tags: ['assinatura'],
+      });
+    });
+
+    it('should return null paymentMode and accountId when EXPENSE account is archived or deleted (AFILL-06)', async () => {
+      prisma.transaction.findFirst.mockResolvedValueOnce({
+        id: 'tx-15',
+        description: 'Padaria',
+        type: TransactionType.EXPENSE,
+        accountId: 'acc-archived',
+        creditCardId: null,
+        destinationAccountId: null,
+        category: { id: 'cat-1', deletedAt: null },
+        account: { id: 'acc-archived', isArchived: true, deletedAt: null },
+        destinationAccount: null,
+        creditCard: null,
+        tags: [],
+      });
+
+      const result = await service.getLastByDescription('user-1', {
+        type: TransactionType.EXPENSE,
+        description: 'Padaria',
+      });
+
+      expect(result).toEqual({
+        found: true,
+        description: 'Padaria',
+        type: TransactionType.EXPENSE,
+        categoryId: 'cat-1',
+        paymentMode: null,
+        accountId: null,
+        destinationAccountId: null,
+        creditCardId: null,
+        tags: [],
+      });
+    });
+
+    it('should omit deleted category and soft-deleted tags while preserving active fields (AFILL-06)', async () => {
+      prisma.transaction.findFirst.mockResolvedValueOnce({
+        id: 'tx-16',
+        description: 'Restaurante',
+        type: TransactionType.EXPENSE,
+        accountId: 'acc-1',
+        creditCardId: null,
+        destinationAccountId: null,
+        category: { id: 'cat-del', deletedAt: new Date('2026-01-01') },
+        account: { id: 'acc-1', isArchived: false, deletedAt: null },
+        destinationAccount: null,
+        creditCard: null,
+        tags: [
+          { tag: { name: 'ativa', deletedAt: null } },
+          { tag: { name: 'excluida', deletedAt: new Date('2026-01-02') } },
+          { tag: { name: 'ATIVA', deletedAt: null } },
+        ],
+      });
+
+      const result = await service.getLastByDescription('user-1', {
+        type: TransactionType.EXPENSE,
+        description: 'Restaurante',
+      });
+
+      expect(result).toEqual({
+        found: true,
+        description: 'Restaurante',
+        type: TransactionType.EXPENSE,
+        categoryId: null,
+        paymentMode: 'ACCOUNT',
+        accountId: 'acc-1',
+        destinationAccountId: null,
+        creditCardId: null,
+        tags: ['ativa'],
+      });
+    });
+
+    it('should omit archived destinationAccount in TRANSFER while preserving active source account (AFILL-06)', async () => {
+      prisma.transaction.findFirst.mockResolvedValueOnce({
+        id: 'tx-17',
+        description: 'Poupança',
+        type: TransactionType.TRANSFER,
+        accountId: 'acc-orig',
+        destinationAccountId: 'acc-dest-archived',
+        creditCardId: null,
+        category: null,
+        account: { id: 'acc-orig', isArchived: false, deletedAt: null },
+        destinationAccount: { id: 'acc-dest-archived', isArchived: true, deletedAt: null },
+        creditCard: null,
+        tags: [],
+      });
+
+      const result = await service.getLastByDescription('user-1', {
+        type: TransactionType.TRANSFER,
+        description: 'Poupança',
+      });
+
+      expect(result).toEqual({
+        found: true,
+        description: 'Poupança',
+        type: TransactionType.TRANSFER,
+        categoryId: null,
+        paymentMode: null,
+        accountId: 'acc-orig',
+        destinationAccountId: null,
+        creditCardId: null,
+        tags: [],
+      });
+    });
+
+    it('should verify family membership and enforce privacy filter in family scope (AFILL-02)', async () => {
+      prisma.familyMember.findUnique.mockResolvedValueOnce({
+        id: 'member-1',
+        familyId: 'family-1',
+        userId: 'user-1',
+        role: 'VIEWER',
+      });
+      prisma.transaction.findFirst.mockResolvedValueOnce({
+        id: 'tx-18',
+        description: 'Condomínio',
+        type: TransactionType.EXPENSE,
+        accountId: 'acc-fam',
+        creditCardId: null,
+        destinationAccountId: null,
+        category: { id: 'cat-moradia', deletedAt: null },
+        account: { id: 'acc-fam', isArchived: false, deletedAt: null },
+        destinationAccount: null,
+        creditCard: null,
+        tags: [],
+      });
+
+      const result = await service.getLastByDescription('user-1', {
+        type: TransactionType.EXPENSE,
+        description: 'Condomínio',
+        familyId: 'family-1',
+      });
+
+      expect(prisma.familyMember.findUnique).toHaveBeenCalledWith({
+        where: { familyId_userId: { familyId: 'family-1', userId: 'user-1' } },
+      });
+      expect(prisma.transaction.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            familyId: 'family-1',
+            deletedAt: null,
+            OR: [{ isPrivate: false }, { userId: 'user-1' }],
+          }),
+        }),
+      );
+      expect(result.found).toBe(true);
+      expect(result.accountId).toBe('acc-fam');
+    });
+
+    it('should throw ForbiddenException when user is not a member of the requested family (AFILL-02)', async () => {
+      prisma.familyMember.findUnique.mockResolvedValueOnce(null);
+
+      await expect(
+        service.getLastByDescription('user-1', {
+          type: TransactionType.EXPENSE,
+          description: 'Condomínio',
+          familyId: 'foreign-family',
+        }),
+      ).rejects.toThrow(ForbiddenException);
+      expect(prisma.transaction.findFirst).not.toHaveBeenCalled();
+    });
+
+    it('should return found=false when no active transaction matches or description is whitespace-only (AFILL-01)', async () => {
+      prisma.transaction.findFirst.mockResolvedValueOnce(null);
+
+      const notFoundResult = await service.getLastByDescription('user-1', {
+        type: TransactionType.EXPENSE,
+        description: 'Inexistente',
+      });
+
+      expect(notFoundResult).toEqual({
+        found: false,
+        categoryId: null,
+        paymentMode: null,
+        accountId: null,
+        destinationAccountId: null,
+        creditCardId: null,
+        tags: [],
+      });
+
+      prisma.transaction.findFirst.mockClear();
+      const blankResult = await service.getLastByDescription('user-1', {
+        type: TransactionType.EXPENSE,
+        description: '   ',
+      });
+
+      expect(prisma.transaction.findFirst).not.toHaveBeenCalled();
+      expect(blankResult).toEqual({
+        found: false,
+        categoryId: null,
+        paymentMode: null,
+        accountId: null,
+        destinationAccountId: null,
+        creditCardId: null,
+        tags: [],
+      });
     });
   });
 

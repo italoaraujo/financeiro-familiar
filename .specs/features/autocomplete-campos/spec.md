@@ -120,11 +120,11 @@ Each requirement gets a unique ID for tracking across design, tasks, and validat
 | Requirement ID | Story | Phase | Status |
 | -------------- | ----- | ----- | ------ |
 | AFILL-01 | P1: Consulta do Último Registro por Descrição no Backend | Tasks (T1, T2, T3) | Implementing |
-| AFILL-02 | P1: Consulta do Último Registro por Descrição no Backend | Tasks (T2, T3) | In Tasks |
-| AFILL-03 | P1: Consulta do Último Registro por Descrição no Backend | Tasks (T2) | In Tasks |
-| AFILL-04 | P1: Consulta do Último Registro por Descrição no Backend | Tasks (T2) | In Tasks |
-| AFILL-05 | P1: Consulta do Último Registro por Descrição no Backend | Tasks (T2) | In Tasks |
-| AFILL-06 | P1: Consulta do Último Registro por Descrição no Backend | Tasks (T2) | In Tasks |
+| AFILL-02 | P1: Consulta do Último Registro por Descrição no Backend | Tasks (T2, T3) | Implementing |
+| AFILL-03 | P1: Consulta do Último Registro por Descrição no Backend | Tasks (T2) | Verified |
+| AFILL-04 | P1: Consulta do Último Registro por Descrição no Backend | Tasks (T2) | Verified |
+| AFILL-05 | P1: Consulta do Último Registro por Descrição no Backend | Tasks (T2) | Verified |
+| AFILL-06 | P1: Consulta do Último Registro por Descrição no Backend | Tasks (T2) | Verified |
 | AFILL-07 | P2: Autopreenchimento Inteligente no Modal de Novo Lançamento | Tasks (T4, T5, T6) | In Tasks |
 | AFILL-08 | P2: Autopreenchimento Inteligente no Modal de Novo Lançamento | Tasks (T4, T6) | In Tasks |
 | AFILL-09 | P2: Autopreenchimento Inteligente no Modal de Novo Lançamento | Tasks (T4, T6) | In Tasks |

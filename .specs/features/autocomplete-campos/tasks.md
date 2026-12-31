@@ -112,13 +112,13 @@ T6
 
 **Done when**:
 
-- [ ] `LastTransactionSuggestionResponse` exportado e `getLastByDescription` implementado com `findFirst` ordenado por `[{ createdAt: 'desc' }, { id: 'desc' }]`
-- [ ] Isolamento estrito de `type`, escopo pessoal/familiar (`verifyFamilyAccess(userId, familyId, false)`), `deletedAt: null` e privacidade (`OR: [{ isPrivate: false }, { userId }]`)
-- [ ] Filtragem correta de `category.deletedAt`, `account.isArchived`/`deletedAt`, `destinationAccount.isArchived`/`deletedAt`, `creditCard.isActive`/`deletedAt` e `tag.deletedAt` (com `paymentMode: null` quando conta/cartão da despesa estiver indisponível)
-- [ ] Retorno `{ found: false, categoryId: null, paymentMode: null, accountId: null, destinationAccountId: null, creditCardId: null, tags: [] }` quando não encontrado ou quando `description.trim()` estiver vazio
-- [ ] Testes unitários adicionados em `backend/test/unit/transactions.service.spec.ts` cobrindo 1:1 `AFILL-01` a `AFILL-06` e edge cases (≥11 novos testes)
-- [ ] Gate check passes: `cd backend && npm test -- test/unit/transactions.service.spec.ts`
-- [ ] Test count: todos os testes existentes + ≥11 novos testes de `getLastByDescription` passam
+- [x] `LastTransactionSuggestionResponse` exportado e `getLastByDescription` implementado com `findFirst` ordenado por `[{ createdAt: 'desc' }, { id: 'desc' }]`
+- [x] Isolamento estrito de `type`, escopo pessoal/familiar (`verifyFamilyAccess(userId, familyId, false)`), `deletedAt: null` e privacidade (`OR: [{ isPrivate: false }, { userId }]`)
+- [x] Filtragem correta de `category.deletedAt`, `account.isArchived`/`deletedAt`, `destinationAccount.isArchived`/`deletedAt`, `creditCard.isActive`/`deletedAt` e `tag.deletedAt` (com `paymentMode: null` quando conta/cartão da despesa estiver indisponível)
+- [x] Retorno `{ found: false, categoryId: null, paymentMode: null, accountId: null, destinationAccountId: null, creditCardId: null, tags: [] }` quando não encontrado ou quando `description.trim()` estiver vazio
+- [x] Testes unitários adicionados em `backend/test/unit/transactions.service.spec.ts` cobrindo 1:1 `AFILL-01` a `AFILL-06` e edge cases (≥11 novos testes)
+- [x] Gate check passes: `cd backend && npm test -- test/unit/transactions.service.spec.ts`
+- [x] Test count: todos os testes existentes + ≥11 novos testes de `getLastByDescription` passam
 
 **Tests**: unit
 **Gate**: quick
