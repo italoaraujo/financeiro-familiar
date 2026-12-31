@@ -140,12 +140,12 @@ T13
 
 **Done when**:
 
-- [ ] `ResendMailProvider` envia `{ from, to, subject, html, text }` e `{ idempotencyKey }` via SDK oficial
-- [ ] Checa `{ data, error }` e aplica retry até 3 tentativas apenas em rede, `5xx` e `429` (honrando `retry-after`)
-- [ ] Não faz retry em outros erros `4xx` e mascara destinatário via `maskEmail` sem logar chave/HTML
-- [ ] `ConsoleMailProvider` mascara destinatário e retorna `{ id: 'console-...', driver: 'console' }`
-- [ ] `backend/test/unit/resend-mail.provider.spec.ts` cobre todos os cenários
-- [ ] Gate check passes: `cd backend && npm test -- resend-mail.provider.spec.ts`
+- [x] `ResendMailProvider` envia `{ from, to, subject, html, text }` e `{ idempotencyKey }` via SDK oficial
+- [x] Checa `{ data, error }` e aplica retry até 3 tentativas apenas em rede, `5xx` e `429` (honrando `retry-after`)
+- [x] Não faz retry em outros erros `4xx` e mascara destinatário via `maskEmail` sem logar chave/HTML
+- [x] `ConsoleMailProvider` mascara destinatário e retorna `{ id: 'console-...', driver: 'console' }`
+- [x] `backend/test/unit/resend-mail.provider.spec.ts` cobre todos os cenários
+- [x] Gate check passes: `cd backend && npm test -- resend-mail.provider.spec.ts`
 
 **Tests**: unit
 **Gate**: quick
