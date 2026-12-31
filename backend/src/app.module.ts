@@ -17,6 +17,7 @@ import { ReportsModule } from './modules/reports/reports.module';
 import { AuditLogsModule } from './modules/audit-logs/audit-logs.module';
 import { TagsModule } from './modules/tags/tags.module';
 import { McpModule } from './modules/mcp/mcp.module';
+import { MailModule } from './modules/mail/mail.module';
 
 @Module({
   imports: [
@@ -40,6 +41,7 @@ import { McpModule } from './modules/mcp/mcp.module';
     AuditLogsModule,
     TagsModule,
     McpModule,
+    MailModule,
   ],
   controllers: [AppController],
   providers: [

@@ -282,23 +282,31 @@
 - **Date**: 2026-12-26
 - **Status**: active
 
+### AD-036
+- **Decision**: Introduzir um `MailModule` global e reutilizável baseado no SDK oficial do Resend (`ResendMailProvider`) com driver `ConsoleMailProvider` restrito a `APP_ENV=development` e degradação para `disabled` (`HTTP 503`) nos demais casos. Todo envio usa `idempotencyKey`, backoff exponencial em até 3 tentativas apenas para erro de rede, `5xx` e `429` (respeitando `retry-after`), sem retry em outros `4xx`, escape HTML compartilhado (`renderBaseEmailLayout` + texto puro) e mascaramento de destinatário via `maskEmail`. Implementar recuperação de senha via links únicos de 256 bits armazenados apenas como hash SHA-256 em `PasswordResetToken` (TTL 30 min, cooldown 60s, consumo atômico via `updateMany` em `$transaction`), validação por `POST /auth/reset-password/validate`, redação de `resettoken` em `AuditLog`, limpeza de `?token=` via `window.history.replaceState` e invalidação imediata de sessões JWT antigas via `User.tokenVersion` (sem revogar `McpApiKey`).
+- **Reason**: Viabiliza recuperação de senha segura com conformidade LGPD e estabelece infraestrutura de e-mail desacoplada para futuras funcionalidades do sistema, sem exigir tabela dedicada `email_logs` ou fila Redis/BullMQ.
+- **Trade-off**: O envio síncrono com retry limitado atende ao porte atual da instância; funcionalidades futuras de alto volume exigirão fila assíncrona.
+- **Scope**: `backend/src/modules/mail/`, `backend/prisma/schema.prisma`, `backend/prisma/lgpd-purge.ts`, `backend/src/modules/auth/`, `backend/src/modules/users/users.service.ts`, `backend/src/common/utils/sanitizer.util.ts`, `frontend/src/lib/api.ts`, `frontend/src/app/login/page.tsx`, `frontend/src/app/forgot-password/page.tsx`, `frontend/src/app/reset-password/page.tsx`, `.env.example`, `docker-compose.yml`, `docs/SECURITY_SECRETS_GUIDE.md`.
+- **Date**: 2026-12-31
+- **Status**: active
+
 ## Current Execution State
 
-- **Active Feature**: `mcp-remoto-streamable-http`
+- **Active Feature**: `recuperacao-senha`
 - **Total Tasks**: 13
 - **Completed Tasks**: 13 / 13 (100%)
-- **Status**: **COMPLETE**
-- **Build Status**: Backend `prisma validate` (offline com engines em cache), `npm run build` e suíte Jest aprovada (47 suites, 577/577 testes, +71 novos); Frontend `npm run lint` (0 erros) e `npm run build` Next.js 16.3.8 Turbopack limpos (15 páginas)
-- **Gates Verified**: `validate_spec.py --strict` (0 errors, 0 warnings), `validate_tasks.py` (0 errors), `validate_state.py` (0 errors), Independent Verifier PASS (9/9 mutants killed)
+- **Status**: **IMPLEMENTED (Pending Independent Verifier)**
+- **Build Status**: Backend `prisma validate` (engines em cache `debian-openssl-3.0.x`), `npm run build` e suíte Jest aprovada (52 suites, 627/627 testes); Frontend `npm run lint` (0 erros, 30 warnings legados) e `npm run build` Next.js 16.3.8 Turbopack limpos (17 páginas)
+- **Gates Verified**: `T1`–`T13` concluídas com gates individuais e finais verdes; próximo passo é o Independent Verifier (`validation.md`)
 
 ## Handoff
 
-- **Feature**: .specs/features/mcp-remoto-streamable-http
-- **Phase / Task**: Complete (T1–T13 + gap fix `d43e935` + Independent Verifier PASS)
-- **Completed**: Phase 0 (`038c0e0`), T1 (`b1b398c`), T2 (`749ecb7`), T3 (`903439b`), T4 (`a90db94`), T5 (`19998d7`), T6 (`b450ab0`), T7 (`ef5b2d1`), T8 (`98aab8b`), T9 (`1552d41`), T10 (`81bc99a`), T11 (`68f50e6`), T12 (`e05d409`), T13 (`0fc53ab`), Gap fix (`d43e935`), Independent Verifier (`validation.md`, PASS 9/9 killed)
+- **Feature**: .specs/features/recuperacao-senha
+- **Phase / Task**: T1–T13 complete (awaiting Independent Verifier)
+- **Completed**: Spec (`5adb7d2`), T1 (`eca7a5f`), T2 (`bfc2832`), T3 (`4dc8026`), T4 (`c7b4579`), T5 (`62a0f06`), T6 (`6ff5a7a`), T7 (`f4b433b`), T8 (`a661e50`), fix (`9cacd1d`), T9 (`4be11bc`), T10 (`a257109`), T11 (`cf324d4`), T12 (`6999b17`), T13 (current commit)
 - **In-progress**: None
-- **Next step**: Revisão do usuário, sincronização do schema no banco via `npx prisma db push` (ou restart do container `api`), teste manual com cliente MCP e autorização explícita para `git push`/merge
+- **Next step**: Executar Independent Verifier (`validation.md`) para validar ACs e sensor de discriminação; depois sincronizar schema (`prisma db push`) e aguardar autorização explícita para `git push`/merge
 - **Blockers**: none
 - **Uncommitted files**: none
-- **Branch**: feature/mcp
+- **Branch**: feature/recuperacao-senha
 

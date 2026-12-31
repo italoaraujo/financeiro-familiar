@@ -56,6 +56,7 @@ describe('AuthService', () => {
         avatarUrl: null,
         privacyAcceptedAt,
         anonymizedAt: null,
+        tokenVersion: 0,
         createdAt: new Date(),
         updatedAt: new Date(),
       });
@@ -71,6 +72,11 @@ describe('AuthService', () => {
       expect(result.user.email).toBe('maria@email.com');
       expect(result.user.privacyAcceptedAt).toEqual(privacyAcceptedAt);
       expect(result.accessToken).toBe('mocked-jwt-token');
+      expect(jwtService.sign).toHaveBeenCalledWith({
+        sub: 'user-uuid-1',
+        email: 'maria@email.com',
+        tokenVersion: 0,
+      });
       expect(usersService.create).toHaveBeenCalledWith(
         expect.objectContaining({
           name: 'Maria Silva',
@@ -167,6 +173,7 @@ describe('AuthService', () => {
         email: 'maria@email.com',
         passwordHash: hashedPassword,
         avatarUrl: null,
+        tokenVersion: 3,
         memberships: [],
       } as any);
 
@@ -177,6 +184,11 @@ describe('AuthService', () => {
 
       expect(result.accessToken).toBe('mocked-jwt-token');
       expect(result.user.email).toBe('maria@email.com');
+      expect(jwtService.sign).toHaveBeenCalledWith({
+        sub: 'user-uuid-1',
+        email: 'maria@email.com',
+        tokenVersion: 3,
+      });
     });
 
     it('should throw UnauthorizedException for non-existent user', async () => {

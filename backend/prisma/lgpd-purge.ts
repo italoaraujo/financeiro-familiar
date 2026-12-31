@@ -9,6 +9,7 @@ export interface LgpdPurgeOptions {
 export interface LgpdPurgeSummary {
   auditLogsAnonymized: number;
   revokedTokensDeleted: number;
+  passwordResetTokensDeleted: number;
   purgedSoftDeletes: {
     transactions: number;
     goals: number;
@@ -24,7 +25,7 @@ export interface LgpdPurgeSummary {
 /**
  * Executa a política de retenção e expurgo LGPD de forma idempotente:
  * 1. Anonimiza PII em AuditLog anteriores a auditRetentionDays.
- * 2. Remove RevokedToken já expirados.
+ * 2. Remove RevokedToken expirados e PasswordResetToken expirados ou já utilizados.
  * 3. Expurga registros com soft-delete anterior a softDeleteRetentionDays sem dependências ativas.
  */
 export async function runLgpdPurge(
@@ -32,6 +33,7 @@ export async function runLgpdPurge(
     PrismaClient,
     | 'auditLog'
     | 'revokedToken'
+    | 'passwordResetToken'
     | 'transaction'
     | 'goal'
     | 'budget'
@@ -81,6 +83,12 @@ export async function runLgpdPurge(
 
   const revokedResult = await prisma.revokedToken.deleteMany({
     where: { expiresAt: { lt: now } },
+  });
+
+  const passwordResetResult = await prisma.passwordResetToken.deleteMany({
+    where: {
+      OR: [{ expiresAt: { lt: now } }, { usedAt: { not: null } }],
+    },
   });
 
   const txResult = await prisma.transaction.deleteMany({
@@ -151,6 +159,7 @@ export async function runLgpdPurge(
   return {
     auditLogsAnonymized: auditResult.count,
     revokedTokensDeleted: revokedResult.count,
+    passwordResetTokensDeleted: passwordResetResult.count,
     purgedSoftDeletes: {
       transactions: txResult.count,
       goals: goalResult.count,

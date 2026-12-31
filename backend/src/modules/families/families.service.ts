@@ -3,11 +3,16 @@ import {
   ConflictException,
   ForbiddenException,
   Injectable,
+  Logger,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
 import { PrismaService } from '../../prisma/prisma.service';
 import { UsersService } from '../users/users.service';
+import { MailService } from '../mail/mail.service';
+import { resolveFrontendUrl } from '../mail/mail.types';
+import { maskEmail } from '../../common/utils/sanitizer.util';
 import { CreateFamilyDto } from './dto/create-family.dto';
 import { AddMemberDto } from './dto/add-member.dto';
 import { CreatePersonDto } from './dto/create-person.dto';
@@ -17,9 +22,12 @@ import { FamilyInvitationStatus, FamilyMemberRole } from '@prisma/client';
 
 @Injectable()
 export class FamiliesService {
+  private readonly logger = new Logger(FamiliesService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly usersService: UsersService,
+    @Optional() private readonly mailService?: MailService,
   ) {}
 
   async create(userId: string, dto: CreateFamilyDto) {
@@ -154,7 +162,7 @@ export class FamiliesService {
       throw new BadRequestException(uniformError);
     }
 
-    return this.prisma.familyInvitation.create({
+    const invitation = await this.prisma.familyInvitation.create({
       data: {
         familyId,
         invitedById: userId,
@@ -166,8 +174,35 @@ export class FamiliesService {
         invitedUser: {
           select: { id: true, name: true, email: true },
         },
+        family: {
+          select: { id: true, name: true },
+        },
+        invitedBy: {
+          select: { id: true, name: true },
+        },
       },
     });
+
+    if (this.mailService?.isEnabled()) {
+      const acceptUrl = `${resolveFrontendUrl()}/family`;
+      try {
+        await this.mailService.sendFamilyInvitationEmail({
+          to: targetUser.email,
+          invitedUserName: targetUser.name,
+          inviterName: invitation.invitedBy?.name || 'Um administrador',
+          familyName: invitation.family?.name || 'Grupo Familiar',
+          role: invitation.role,
+          acceptUrl,
+          idempotencyKey: `family-invitation/${invitation.id}`,
+        });
+      } catch (err: any) {
+        this.logger.error(
+          `Falha ao enviar e-mail de convite familiar para ${maskEmail(targetUser.email)}: ${err?.message ?? 'erro desconhecido'}`,
+        );
+      }
+    }
+
+    return invitation;
   }
 
   async addMember(userId: string, familyId: string, dto: AddMemberDto) {

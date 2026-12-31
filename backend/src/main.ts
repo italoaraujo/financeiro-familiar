@@ -11,7 +11,9 @@ import { getAppVersion } from './common/utils/version.util';
 process.env.TZ = process.env.TZ || 'America/Sao_Paulo';
 
 async function bootstrap() {
-  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
+    rawBody: true,
+  });
 
   app.set('trust proxy', 1);
   app.use(helmet());

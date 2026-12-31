@@ -44,6 +44,8 @@ export async function apiRequest<T = any>(endpoint: string, options: RequestOpti
     if (
       !window.location.pathname.includes('/login') &&
       !window.location.pathname.includes('/register') &&
+      !window.location.pathname.includes('/forgot-password') &&
+      !window.location.pathname.includes('/reset-password') &&
       !window.location.pathname.includes('/privacy')
     ) {
       removeAuthCookie('financial_token');
@@ -77,6 +79,7 @@ export async function apiRequest<T = any>(endpoint: string, options: RequestOpti
 
 export interface AuthStatusResponse {
   registrationEnabled: boolean;
+  passwordResetEnabled: boolean;
 }
 
 export async function getAuthStatus(): Promise<AuthStatusResponse> {
@@ -89,17 +92,17 @@ export async function getAuthStatus(): Promise<AuthStatusResponse> {
       process.env.NEXT_PUBLIC_DISABLE_REGISTRATION === '1';
 
     if (envDisabled) {
-      return { registrationEnabled: false };
+      return { registrationEnabled: false, passwordResetEnabled: false };
     }
 
     if (typeof window !== 'undefined') {
       const cached = sessionStorage.getItem('registrationEnabled');
       if (cached !== null) {
-        return { registrationEnabled: cached === 'true' };
+        return { registrationEnabled: cached === 'true', passwordResetEnabled: false };
       }
     }
 
-    return { registrationEnabled: false };
+    return { registrationEnabled: false, passwordResetEnabled: false };
   }
 }
 

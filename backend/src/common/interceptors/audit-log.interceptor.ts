@@ -33,7 +33,14 @@ export class AuditLogInterceptor implements NestInterceptor {
 
     // Endpoint bruto /mcp é auditado no nível de execução de tools (McpAuditService),
     // evitando ruído com initialize, tools/list e consultas de leitura.
-    if (cleanPath === '/mcp' || cleanPath === '/mcp/') {
+    // Endpoint /webhooks/resend é auditado apenas após validação de assinatura Svix
+    // pelo ResendWebhookService, evitando gravar payloads não verificados ou PII bruta.
+    if (
+      cleanPath === '/mcp' ||
+      cleanPath === '/mcp/' ||
+      cleanPath === '/webhooks/resend' ||
+      cleanPath === '/webhooks/resend/'
+    ) {
       return next.handle();
     }
 

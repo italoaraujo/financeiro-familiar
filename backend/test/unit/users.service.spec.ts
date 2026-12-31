@@ -102,6 +102,9 @@ describe('UsersService (LGPD Rights)', () => {
         findMany: jest.fn().mockResolvedValue([]),
         deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
       },
+      passwordResetToken: {
+        deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
+      },
       auditLog: {
         findMany: jest.fn().mockResolvedValue([]),
         updateMany: jest.fn().mockResolvedValue({ count: 2 }),
@@ -223,7 +226,10 @@ describe('UsersService (LGPD Rights)', () => {
 
       expect(prisma.user.update).toHaveBeenCalledWith({
         where: { id: 'user-1' },
-        data: { passwordHash: expect.any(String) },
+        data: {
+          passwordHash: expect.any(String),
+          tokenVersion: { increment: 1 },
+        },
       });
     });
 
@@ -360,6 +366,9 @@ describe('UsersService (LGPD Rights)', () => {
         where: { userId: 'user-1', familyId: null },
       });
       expect(prisma.mcpApiKey.deleteMany).toHaveBeenCalledWith({
+        where: { userId: 'user-1' },
+      });
+      expect(prisma.passwordResetToken.deleteMany).toHaveBeenCalledWith({
         where: { userId: 'user-1' },
       });
       expect(prisma.transaction.updateMany).toHaveBeenCalledWith({
