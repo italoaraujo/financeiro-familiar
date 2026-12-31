@@ -142,10 +142,10 @@ T6
 
 **Done when**:
 
-- [ ] Rota `@Get('last-by-description')` declarada logo após `@Get('descriptions')` com `@ApiOperation`, `@ApiResponse`, `@GetUser('id')` e `@Query() dto: GetLastByDescriptionDto`
-- [ ] Suite `backend/test/unit/transactions.controller.spec.ts` criada verificando delegação correta de `getLastByDescription(userId, dto)` e presença de `JwtAuthGuard`
-- [ ] Gate check passes: `cd backend && npm test && npm run build`
-- [ ] Test count: suite completa do backend + ≥2 novos testes do controller passam sem falhas
+- [x] Rota `@Get('last-by-description')` declarada logo após `@Get('descriptions')` com `@ApiOperation`, `@ApiResponse`, `@GetUser('id')` e `@Query() dto: GetLastByDescriptionDto`
+- [x] Suite `backend/test/unit/transactions.controller.spec.ts` criada verificando delegação correta de `getLastByDescription(userId, dto)` e presença de `JwtAuthGuard`
+- [x] Gate check passes: `cd backend && npm test && npm run build`
+- [x] Test count: suite completa do backend + ≥2 novos testes do controller passam sem falhas
 
 **Tests**: unit
 **Gate**: full

@@ -119,8 +119,8 @@ Each requirement gets a unique ID for tracking across design, tasks, and validat
 
 | Requirement ID | Story | Phase | Status |
 | -------------- | ----- | ----- | ------ |
-| AFILL-01 | P1: Consulta do Último Registro por Descrição no Backend | Tasks (T1, T2, T3) | Implementing |
-| AFILL-02 | P1: Consulta do Último Registro por Descrição no Backend | Tasks (T2, T3) | Implementing |
+| AFILL-01 | P1: Consulta do Último Registro por Descrição no Backend | Tasks (T1, T2, T3) | Verified |
+| AFILL-02 | P1: Consulta do Último Registro por Descrição no Backend | Tasks (T2, T3) | Verified |
 | AFILL-03 | P1: Consulta do Último Registro por Descrição no Backend | Tasks (T2) | Verified |
 | AFILL-04 | P1: Consulta do Último Registro por Descrição no Backend | Tasks (T2) | Verified |
 | AFILL-05 | P1: Consulta do Último Registro por Descrição no Backend | Tasks (T2) | Verified |
