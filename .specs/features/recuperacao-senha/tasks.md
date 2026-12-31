@@ -196,9 +196,9 @@ T13
 
 **Done when**:
 
-- [ ] `User` contém `tokenVersion Int @default(0) @map("token_version")` e `passwordResetTokens PasswordResetToken[]`
-- [ ] `PasswordResetToken` contém `id`, `userId`, `tokenHash @unique @db.VarChar(64)`, `expiresAt`, `usedAt`, `requestedIp @db.VarChar(45)`, `createdAt`, índices `[userId, createdAt]` e `[expiresAt]` e `onDelete: Cascade`
-- [ ] Gate check passes: `cd backend && npx prisma validate && npx prisma generate && npm run build`
+- [x] `User` contém `tokenVersion Int @default(0) @map("token_version")` e `passwordResetTokens PasswordResetToken[]`
+- [x] `PasswordResetToken` contém `id`, `userId`, `tokenHash @unique @db.VarChar(64)`, `expiresAt`, `usedAt`, `requestedIp @db.VarChar(45)`, `createdAt`, índices `[userId, createdAt]` e `[expiresAt]` e `onDelete: Cascade`
+- [x] Gate check passes: `cd backend && npx prisma validate && npx prisma generate && npm run build`
 
 **Tests**: none
 **Gate**: build

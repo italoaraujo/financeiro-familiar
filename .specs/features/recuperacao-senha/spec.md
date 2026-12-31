@@ -147,15 +147,15 @@ Each requirement gets a unique ID for tracking across design, tasks, and validat
 | MAIL-05 | P1: Infraestrutura Reutilizável de E-mail | Phase 1 | Verified |
 | MAIL-06 | P1: Infraestrutura Reutilizável de E-mail | Phase 1 | Verified |
 | PWD-01 | P1: Solicitação de Recuperação de Senha | Phase 2 | Pending |
-| PWD-02 | P1: Solicitação de Recuperação de Senha | Phase 2 | Pending |
+| PWD-02 | P1: Solicitação de Recuperação de Senha | Phase 2 | Implementing |
 | PWD-03 | P1: Solicitação de Recuperação de Senha | Phase 2 | Pending |
 | PWD-04 | P1: Solicitação de Recuperação de Senha | Phase 2 | Pending |
 | PWD-05 | P1: Solicitação de Recuperação de Senha | Phase 2 | Pending |
 | PWD-06 | P1: Solicitação de Recuperação de Senha | Phase 3 | Pending |
 | PWD-07 | P1: Validação, Redefinição e Sessões | Phase 2 | Pending |
 | PWD-08 | P1: Validação, Redefinição e Sessões | Phase 2 | Pending |
-| PWD-09 | P1: Validação, Redefinição e Sessões | Phase 2 | Pending |
-| PWD-10 | P1: Validação, Redefinição e Sessões | Phase 2 | Pending |
+| PWD-09 | P1: Validação, Redefinição e Sessões | Phase 2 | Implementing |
+| PWD-10 | P1: Validação, Redefinição e Sessões | Phase 2 | Implementing |
 | PWD-11 | P1: Validação, Redefinição e Sessões | Phase 2 | Pending |
 | PWD-12 | P1: Validação, Redefinição e Sessões | Phase 3 | Pending |
 
