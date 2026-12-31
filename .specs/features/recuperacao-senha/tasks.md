@@ -281,11 +281,11 @@ T13
 
 **Done when**:
 
-- [ ] `GET /auth/status` retorna `{ registrationEnabled, passwordResetEnabled }`
-- [ ] Rotas `POST /auth/forgot-password` (5/60s), `POST /auth/reset-password/validate` (10/60s) e `POST /auth/reset-password` (5/60s) expostas com `@HttpCode(200)` e Swagger decorators
-- [ ] `AuthModule` registra e exporta `PasswordResetService`
-- [ ] `auth.controller.spec.ts` e `throttler-security.spec.ts` passam cobrindo happy/error/throttle
-- [ ] Gate check passes: `cd backend && npm test -- throttler-security auth.controller`
+- [x] `GET /auth/status` retorna `{ registrationEnabled, passwordResetEnabled }`
+- [x] Rotas `POST /auth/forgot-password` (5/60s), `POST /auth/reset-password/validate` (10/60s) e `POST /auth/reset-password` (5/60s) expostas com `@HttpCode(200)` e Swagger decorators
+- [x] `AuthModule` registra e exporta `PasswordResetService`
+- [x] `auth.controller.spec.ts` e `throttler-security.spec.ts` passam cobrindo happy/error/throttle
+- [x] Gate check passes: `cd backend && npm test -- throttler-security auth.controller`
 
 **Tests**: unit
 **Gate**: quick
