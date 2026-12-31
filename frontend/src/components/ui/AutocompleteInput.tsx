@@ -7,6 +7,7 @@ import { Loader2 } from 'lucide-react';
 interface AutocompleteInputProps {
   value: string;
   onChange: (value: string) => void;
+  onSelect?: (selected: string) => void;
   type: 'EXPENSE' | 'INCOME' | 'TRANSFER';
   familyId?: string | null;
   placeholder?: string;
@@ -27,6 +28,7 @@ export function clearDescriptionCache() {
 export function AutocompleteInput({
   value,
   onChange,
+  onSelect,
   type,
   familyId,
   placeholder,
@@ -195,6 +197,7 @@ export function AutocompleteInput({
     }
     setLoading(false);
     onChange(selected);
+    onSelect?.(selected);
     setIsOpen(false);
     setHighlightedIndex(-1);
     inputRef.current?.focus();

@@ -16,6 +16,7 @@ interface TagInputProps {
   familyId?: string | null;
   placeholder?: string;
   disabled?: boolean;
+  className?: string;
 }
 
 export function TagInput({
@@ -24,6 +25,7 @@ export function TagInput({
   familyId,
   placeholder = 'Adicionar tag (ex: #viagem)...',
   disabled = false,
+  className = '',
 }: TagInputProps) {
   const [inputValue, setInputValue] = useState('');
   const [availableTags, setAvailableTags] = useState<TagItem[]>([]);
@@ -135,7 +137,7 @@ export function TagInput({
           isOpen
             ? 'border-emerald-500 ring-2 ring-emerald-500/20'
             : 'border-slate-700 hover:border-slate-600'
-        } ${disabled ? 'opacity-50 cursor-not-allowed' : ''}`}
+        } ${disabled ? 'opacity-50 cursor-not-allowed' : ''} ${className}`}
       >
         <TagIcon className="h-4 w-4 text-slate-400 shrink-0 mr-0.5" />
 

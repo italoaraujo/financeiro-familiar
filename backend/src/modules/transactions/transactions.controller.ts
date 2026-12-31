@@ -16,6 +16,7 @@ import { UpdateTransactionDto } from './dto/update-transaction.dto';
 import { TransferDto } from './dto/transfer.dto';
 import { FilterTransactionDto } from './dto/filter-transaction.dto';
 import { GetDescriptionsDto } from './dto/get-descriptions.dto';
+import { GetLastByDescriptionDto } from './dto/get-last-by-description.dto';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { GetUser } from '../../common/decorators/get-user.decorator';
 
@@ -54,6 +55,21 @@ export class TransactionsController {
     @Query() dto: GetDescriptionsDto,
   ) {
     return this.transactionsService.getDistinctDescriptions(userId, dto);
+  }
+
+  @Get('last-by-description')
+  @ApiOperation({
+    summary: 'Obter campos ativos do último lançamento criado para uma descrição',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Metadados ativos do último lançamento ou found=false',
+  })
+  async getLastByDescription(
+    @GetUser('id') userId: string,
+    @Query() dto: GetLastByDescriptionDto,
+  ) {
+    return this.transactionsService.getLastByDescription(userId, dto);
   }
 
   @Get()

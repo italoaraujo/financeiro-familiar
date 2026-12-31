@@ -297,7 +297,7 @@
 - **Completed Tasks**: 13 / 13 (100%)
 - **Status**: **IMPLEMENTED (Pending Independent Verifier)**
 - **Build Status**: Backend `prisma validate` (engines em cache `debian-openssl-3.0.x`), `npm run build` e suíte Jest aprovada (52 suites, 627/627 testes); Frontend `npm run lint` (0 erros, 30 warnings legados) e `npm run build` Next.js 16.3.8 Turbopack limpos (17 páginas)
-- **Gates Verified**: `T1`–`T13` concluídas com gates individuais e finais verdes; próximo passo é o Independent Verifier (`validation.md`)
+- **Gates Verified**: `T1`–`T13` concluídas com gates individuais e finais verdes; próximo passo é o Independent Verifier (`validation.md`). Feature `autocomplete-campos` (6/6, Independent Verifier PASS) já mesclada em `develop`.
 
 ## Handoff
 
@@ -308,5 +308,5 @@
 - **Next step**: Executar Independent Verifier (`validation.md`) para validar ACs e sensor de discriminação; depois sincronizar schema (`prisma db push`) e aguardar autorização explícita para `git push`/merge
 - **Blockers**: none
 - **Uncommitted files**: none
-- **Branch**: feature/recuperacao-senha
+- **Branch**: develop
 
