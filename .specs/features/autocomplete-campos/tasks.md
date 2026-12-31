@@ -198,10 +198,10 @@ T6
 
 **Done when**:
 
-- [ ] Prop opcional `onSelect?: (selected: string) => void` adicionada em `AutocompleteInputProps`
-- [ ] `handleSelectSuggestion` chama `onChange(selected)` e em seguida `onSelect?.(selected)` tanto em clique (`onMouseDown`) quanto em `Enter`
-- [ ] Digitação livre (`handleInputChange`) não dispara `onSelect`; visual do dropdown permanece inalterado
-- [ ] Gate check passes: `cd frontend && npm run lint && npm run build`
+- [x] Prop opcional `onSelect?: (selected: string) => void` adicionada em `AutocompleteInputProps`
+- [x] `handleSelectSuggestion` chama `onChange(selected)` e em seguida `onSelect?.(selected)` tanto em clique (`onMouseDown`) quanto em `Enter`
+- [x] Digitação livre (`handleInputChange`) não dispara `onSelect`; visual do dropdown permanece inalterado
+- [x] Gate check passes: `cd frontend && npm run lint && npm run build`
 
 **Tests**: none
 **Gate**: build
