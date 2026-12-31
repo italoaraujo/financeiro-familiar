@@ -140,7 +140,7 @@ Each requirement gets a unique ID for tracking across design, tasks, and validat
 
 | Requirement ID | Story | Phase | Status |
 | --- | --- | --- | --- |
-| MAIL-01 | P1: Infraestrutura Reutilizável de E-mail | Phase 1 | Pending |
+| MAIL-01 | P1: Infraestrutura Reutilizável de E-mail | Phase 1 | Implementing |
 | MAIL-02 | P1: Infraestrutura Reutilizável de E-mail | Phase 1 | Pending |
 | MAIL-03 | P1: Infraestrutura Reutilizável de E-mail | Phase 1 | Pending |
 | MAIL-04 | P1: Infraestrutura Reutilizável de E-mail | Phase 1 | Pending |

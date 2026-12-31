@@ -86,9 +86,9 @@ T13
 
 **Done when**:
 
-- [ ] Dependência `resend` adicionada em `backend/package.json` e `backend/package-lock.json`
-- [ ] `.env.example` e `docker-compose.yml` (serviço `api`) declaram `RESEND_API_KEY`, `MAIL_FROM`, `MAIL_DRIVER` e `FRONTEND_URL`
-- [ ] Gate check passes: `cd backend && npm run build`
+- [x] Dependência `resend` adicionada em `backend/package.json` e `backend/package-lock.json`
+- [x] `.env.example` e `docker-compose.yml` (serviço `api`) declaram `RESEND_API_KEY`, `MAIL_FROM`, `MAIL_DRIVER` e `FRONTEND_URL`
+- [x] Gate check passes: `cd backend && npm run build`
 
 **Tests**: none
 **Gate**: build
