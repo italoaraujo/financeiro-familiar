@@ -418,9 +418,9 @@ T13
 
 **Done when**:
 
-- [ ] `docs/SECURITY_SECRETS_GUIDE.md` documenta criação restrita (`sending_access`), rotação e variáveis de e-mail
-- [ ] `.specs/STATE.md` contém `AD-036` e snapshot atualizado
-- [ ] Gate check passes: backend (`npx prisma validate && npm run build && npm test`) e frontend (`npm run lint && npm run build`)
+- [x] `docs/SECURITY_SECRETS_GUIDE.md` documenta criação restrita (`sending_access`), rotação e variáveis de e-mail
+- [x] `.specs/STATE.md` contém `AD-036` e snapshot atualizado
+- [x] Gate check passes: backend (`npx prisma validate && npm run build && npm test`) e frontend (`npm run lint && npm run build`)
 
 **Tests**: none
 **Gate**: build
