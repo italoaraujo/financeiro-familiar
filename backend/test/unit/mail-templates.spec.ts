@@ -6,6 +6,7 @@ import {
   renderPasswordChangedEmail,
   renderPasswordResetEmail,
 } from '../../src/modules/mail/templates/password-reset.template';
+import { renderFamilyInvitationEmail } from '../../src/modules/mail/templates/family-invitation.template';
 
 describe('Mail templates (MAIL-06)', () => {
   it('escapeHtml must escape &, <, >, ", and single quotes', () => {
@@ -90,5 +91,39 @@ describe('Mail templates (MAIL-06)', () => {
     expect(result.text).toContain('12:30');
     expect(result.text).toContain('31 de dezembro de 2026');
     expect(result.text).toContain(loginUrl);
+  });
+
+  it('renderFamilyInvitationEmail must strip CRLF in subject, map PT-BR role labels, escape HTML, include inline logo CID and plain text', () => {
+    const acceptUrl = 'https://app.example.com/family?ref="mail"&a=1';
+    const base = {
+      invitedUserName: 'Maria <Convidada>',
+      inviterName: 'João "Admin"',
+      familyName: 'Família\r\nSilva <Teste>',
+      acceptUrl,
+    };
+
+    const adminMail = renderFamilyInvitationEmail({ ...base, role: 'ADMIN' });
+    expect(adminMail.subject).toBe(
+      'Convite para o grupo familiar Família Silva <Teste> - Finanças Familiar',
+    );
+    expect(adminMail.subject).not.toMatch(/[\r\n]/);
+    expect(adminMail.html).toContain('cid:financas-familiar-logo');
+    expect(adminMail.html).toContain('Maria &lt;Convidada&gt;');
+    expect(adminMail.html).toContain('João &quot;Admin&quot;');
+    expect(adminMail.html).toContain('Família');
+    expect(adminMail.html).toContain('Silva &lt;Teste&gt;');
+    expect(adminMail.html).toContain('Administrador');
+    expect(adminMail.html).toContain(
+      'https://app.example.com/family?ref=&quot;mail&quot;&amp;a=1',
+    );
+    expect(adminMail.text).toContain('Maria <Convidada>');
+    expect(adminMail.text).toContain('Administrador');
+    expect(adminMail.text).toContain(acceptUrl);
+    expect(adminMail.text).toContain('Grupo Familiar');
+
+    expect(renderFamilyInvitationEmail({ ...base, role: 'MEMBER' }).html).toContain('Membro');
+    expect(renderFamilyInvitationEmail({ ...base, role: 'VIEWER' }).html).toContain(
+      'Visualizador (Somente Leitura)',
+    );
   });
 });

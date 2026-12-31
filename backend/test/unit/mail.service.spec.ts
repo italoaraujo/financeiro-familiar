@@ -145,6 +145,46 @@ describe('MailService & MailModule (MAIL-01, MAIL-02, MAIL-04, MAIL-05)', () => 
     expect(callArg.tags).toEqual([{ name: 'category', value: 'password-changed' }]);
   });
 
+  it('delegates sendFamilyInvitationEmail with rendered template, idempotencyKey, tag and inline logo', async () => {
+    process.env.APP_ENV = 'development';
+    process.env.MAIL_DRIVER = 'console';
+    delete process.env.RESEND_API_KEY;
+
+    const service = new MailService();
+    const providerSendSpy = jest
+      .spyOn((service as any).provider, 'send')
+      .mockResolvedValue({ id: 're_invite_1', driver: 'resend' });
+
+    const result = await service.sendFamilyInvitationEmail({
+      to: 'maria@example.com',
+      invitedUserName: 'Maria',
+      inviterName: 'João',
+      familyName: 'Família Silva',
+      role: 'MEMBER',
+      acceptUrl: 'https://app.example.com/family',
+      idempotencyKey: 'family-invitation/inv-1',
+    });
+
+    expect(result).toEqual({ id: 're_invite_1', driver: 'resend' });
+    expect(providerSendSpy).toHaveBeenCalledTimes(1);
+    const callArg = providerSendSpy.mock.calls[0][0] as any;
+    expect(callArg.to).toBe('maria@example.com');
+    expect(callArg.subject).toBe(
+      'Convite para o grupo familiar Família Silva - Finanças Familiar',
+    );
+    expect(callArg.idempotencyKey).toBe('family-invitation/inv-1');
+    expect(callArg.html).toContain('cid:financas-familiar-logo');
+    expect(callArg.html).toContain('Membro');
+    expect(callArg.text).toContain('https://app.example.com/family');
+    expect(callArg.tags).toEqual([{ name: 'category', value: 'family-invitation' }]);
+    expect(callArg.attachments).toHaveLength(1);
+    expect(callArg.attachments[0]).toMatchObject({
+      filename: 'logo.png',
+      contentType: 'image/png',
+      contentId: 'financas-familiar-logo',
+    });
+  });
+
   it('auto-attaches cached brand logo inline when html references cid:financas-familiar-logo', async () => {
     process.env.APP_ENV = 'development';
     process.env.MAIL_DRIVER = 'console';

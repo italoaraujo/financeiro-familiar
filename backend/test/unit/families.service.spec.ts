@@ -1,15 +1,18 @@
 import { Test, TestingModule } from '@nestjs/testing';
+import { Logger } from '@nestjs/common';
 import { ForbiddenException, NotFoundException, BadRequestException, ConflictException } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
 import { FamiliesService } from '../../src/modules/families/families.service';
 import { PrismaService } from '../../src/prisma/prisma.service';
 import { UsersService } from '../../src/modules/users/users.service';
+import { MailService } from '../../src/modules/mail/mail.service';
 import { FamilyInvitationStatus, FamilyMemberRole } from '@prisma/client';
 
 describe('FamiliesService', () => {
   let service: FamiliesService;
   let prisma: any;
   let usersService: any;
+  let mailService: any;
 
   beforeEach(async () => {
     prisma = {
@@ -66,11 +69,17 @@ describe('FamiliesService', () => {
       findByEmail: jest.fn(),
     };
 
+    mailService = {
+      isEnabled: jest.fn().mockReturnValue(true),
+      sendFamilyInvitationEmail: jest.fn().mockResolvedValue({ id: 're_inv_1', driver: 'resend' }),
+    };
+
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         FamiliesService,
         { provide: PrismaService, useValue: prisma },
         { provide: UsersService, useValue: usersService },
+        { provide: MailService, useValue: mailService },
       ],
     }).compile();
 
@@ -193,7 +202,59 @@ describe('FamiliesService', () => {
       );
     });
 
-    it('should create a PENDING invitation without inserting FamilyMember directly', async () => {
+    it('should create a PENDING invitation without inserting FamilyMember directly and send invitation email', async () => {
+      const originalFrontendUrl = process.env.FRONTEND_URL;
+      process.env.FRONTEND_URL = 'https://financas.italoaraujo.dev/';
+
+      try {
+        prisma.familyMember.findUnique
+          .mockResolvedValueOnce({ role: FamilyMemberRole.OWNER })
+          .mockResolvedValueOnce(null);
+        usersService.findByEmail.mockResolvedValue({
+          id: 'target-user-id',
+          name: 'Convidado',
+          email: 'convidado@email.com',
+          anonymizedAt: null,
+        });
+        prisma.familyInvitation.findFirst.mockResolvedValueOnce(null);
+        prisma.familyInvitation.create.mockResolvedValueOnce({
+          id: 'inv-1',
+          familyId: 'family-1',
+          role: FamilyMemberRole.MEMBER,
+          status: FamilyInvitationStatus.PENDING,
+          createdAt: new Date(),
+          invitedUser: { id: 'target-user-id', name: 'Convidado', email: 'convidado@email.com' },
+          family: { id: 'family-1', name: 'Família Silva' },
+          invitedBy: { id: 'owner-id', name: 'Carlos' },
+        });
+
+        const result = await service.addMember('owner-id', 'family-1', {
+          email: 'convidado@email.com',
+          role: FamilyMemberRole.MEMBER,
+        });
+
+        expect(result.status).toBe(FamilyInvitationStatus.PENDING);
+        expect(prisma.familyMember.create).not.toHaveBeenCalled();
+        expect(mailService.sendFamilyInvitationEmail).toHaveBeenCalledWith({
+          to: 'convidado@email.com',
+          invitedUserName: 'Convidado',
+          inviterName: 'Carlos',
+          familyName: 'Família Silva',
+          role: FamilyMemberRole.MEMBER,
+          acceptUrl: 'https://financas.italoaraujo.dev/family',
+          idempotencyKey: 'family-invitation/inv-1',
+        });
+      } finally {
+        if (originalFrontendUrl !== undefined) {
+          process.env.FRONTEND_URL = originalFrontendUrl;
+        } else {
+          delete process.env.FRONTEND_URL;
+        }
+      }
+    });
+
+    it('should skip sending email when mailService is disabled and still return PENDING invitation', async () => {
+      mailService.isEnabled.mockReturnValue(false);
       prisma.familyMember.findUnique
         .mockResolvedValueOnce({ role: FamilyMemberRole.OWNER })
         .mockResolvedValueOnce(null);
@@ -205,21 +266,62 @@ describe('FamiliesService', () => {
       });
       prisma.familyInvitation.findFirst.mockResolvedValueOnce(null);
       prisma.familyInvitation.create.mockResolvedValueOnce({
-        id: 'inv-1',
+        id: 'inv-2',
         familyId: 'family-1',
-        role: FamilyMemberRole.MEMBER,
+        role: FamilyMemberRole.VIEWER,
         status: FamilyInvitationStatus.PENDING,
         createdAt: new Date(),
         invitedUser: { id: 'target-user-id', name: 'Convidado', email: 'convidado@email.com' },
+        family: { id: 'family-1', name: 'Família Silva' },
+        invitedBy: { id: 'owner-id', name: 'Carlos' },
       });
 
-      const result = await service.addMember('owner-id', 'family-1', {
+      const result = await service.inviteMember('owner-id', 'family-1', {
         email: 'convidado@email.com',
-        role: FamilyMemberRole.MEMBER,
+        role: FamilyMemberRole.VIEWER,
       });
 
       expect(result.status).toBe(FamilyInvitationStatus.PENDING);
-      expect(prisma.familyMember.create).not.toHaveBeenCalled();
+      expect(mailService.sendFamilyInvitationEmail).not.toHaveBeenCalled();
+    });
+
+    it('should not fail inviteMember if email sending rejects and must log masked recipient', async () => {
+      const errorSpy = jest.spyOn(Logger.prototype, 'error').mockImplementation();
+      mailService.sendFamilyInvitationEmail.mockRejectedValueOnce(new Error('Resend error'));
+      prisma.familyMember.findUnique
+        .mockResolvedValueOnce({ role: FamilyMemberRole.OWNER })
+        .mockResolvedValueOnce(null);
+      usersService.findByEmail.mockResolvedValue({
+        id: 'target-user-id',
+        name: 'Convidado',
+        email: 'convidado@email.com',
+        anonymizedAt: null,
+      });
+      prisma.familyInvitation.findFirst.mockResolvedValueOnce(null);
+      prisma.familyInvitation.create.mockResolvedValueOnce({
+        id: 'inv-3',
+        familyId: 'family-1',
+        role: FamilyMemberRole.ADMIN,
+        status: FamilyInvitationStatus.PENDING,
+        createdAt: new Date(),
+        invitedUser: { id: 'target-user-id', name: 'Convidado', email: 'convidado@email.com' },
+        family: { id: 'family-1', name: 'Família Silva' },
+        invitedBy: { id: 'owner-id', name: 'Carlos' },
+      });
+
+      try {
+        const result = await service.inviteMember('owner-id', 'family-1', {
+          email: 'convidado@email.com',
+          role: FamilyMemberRole.ADMIN,
+        });
+
+        expect(result.status).toBe(FamilyInvitationStatus.PENDING);
+        const logs = errorSpy.mock.calls.flat().map(String).join('\n');
+        expect(logs).toContain('c***@email.com');
+        expect(logs).not.toContain('convidado@email.com');
+      } finally {
+        errorSpy.mockRestore();
+      }
     });
   });
 

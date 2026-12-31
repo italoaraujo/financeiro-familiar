@@ -16,6 +16,17 @@ import {
   renderPasswordChangedEmail,
   renderPasswordResetEmail,
 } from './templates/password-reset.template';
+import { renderFamilyInvitationEmail } from './templates/family-invitation.template';
+
+export interface SendFamilyInvitationEmailParams {
+  to: string;
+  invitedUserName: string;
+  inviterName: string;
+  familyName: string;
+  role: string;
+  acceptUrl: string;
+  idempotencyKey: string;
+}
 
 export interface SendPasswordResetEmailParams {
   to: string;
@@ -172,6 +183,27 @@ export class MailService {
       text: rendered.text,
       idempotencyKey: params.idempotencyKey,
       tags: [{ name: 'category', value: 'password-changed' }],
+    });
+  }
+
+  async sendFamilyInvitationEmail(
+    params: SendFamilyInvitationEmailParams,
+  ): Promise<MailSendResult> {
+    const rendered = renderFamilyInvitationEmail({
+      invitedUserName: params.invitedUserName,
+      inviterName: params.inviterName,
+      familyName: params.familyName,
+      role: params.role,
+      acceptUrl: params.acceptUrl,
+    });
+
+    return this.send({
+      to: params.to,
+      subject: rendered.subject,
+      html: rendered.html,
+      text: rendered.text,
+      idempotencyKey: params.idempotencyKey,
+      tags: [{ name: 'category', value: 'family-invitation' }],
     });
   }
 }
