@@ -7,6 +7,9 @@ import { CreateAccountDto } from '../../src/modules/accounts/dto/create-account.
 import { CreateCreditCardDto } from '../../src/modules/credit-cards/dto/create-credit-card.dto';
 import { CreateCategoryDto } from '../../src/modules/categories/dto/create-category.dto';
 import { CreateFamilyDto } from '../../src/modules/families/dto/create-family.dto';
+import { ForgotPasswordDto } from '../../src/modules/auth/dto/forgot-password.dto';
+import { ValidateResetTokenDto } from '../../src/modules/auth/dto/validate-reset-token.dto';
+import { ResetPasswordDto } from '../../src/modules/auth/dto/reset-password.dto';
 import { TransactionType, AccountType, SplitMode } from '@prisma/client';
 
 describe('DTO MaxLength Validation (SEC-MED-06)', () => {
@@ -292,5 +295,41 @@ describe('CreateTransactionDto Split Validation', () => {
         { type: 'body', metatype: CreateTransactionDto },
       ),
     ).rejects.toThrow(BadRequestException);
+  });
+});
+
+describe('Password Reset DTOs MaxLength Validation (PWD-05)', () => {
+  it('should reject ForgotPasswordDto when email is invalid or exceeds 150 chars', async () => {
+    const longEmailDto = plainToInstance(ForgotPasswordDto, {
+      email: `${'a'.repeat(145)}@example.com`,
+    });
+    const errors = await validate(longEmailDto);
+    const emailErr = errors.find((e) => e.property === 'email');
+    expect(emailErr).toBeDefined();
+    expect(emailErr?.constraints?.maxLength).toBe('E-mail não pode exceder 150 caracteres');
+  });
+
+  it('should reject ValidateResetTokenDto when token is empty or exceeds 256 chars', async () => {
+    const longTokenDto = plainToInstance(ValidateResetTokenDto, {
+      token: 't'.repeat(257),
+    });
+    const errors = await validate(longTokenDto);
+    const tokenErr = errors.find((e) => e.property === 'token');
+    expect(tokenErr).toBeDefined();
+    expect(tokenErr?.constraints?.maxLength).toBe('Token não pode exceder 256 caracteres');
+  });
+
+  it('should reject ResetPasswordDto when token > 256 chars or newPassword > 128 chars', async () => {
+    const dto = plainToInstance(ResetPasswordDto, {
+      token: 't'.repeat(257),
+      newPassword: 'p'.repeat(129),
+    });
+    const errors = await validate(dto);
+    expect(errors.find((e) => e.property === 'token')?.constraints?.maxLength).toBe(
+      'Token não pode exceder 256 caracteres',
+    );
+    expect(errors.find((e) => e.property === 'newPassword')?.constraints?.maxLength).toBe(
+      'A nova senha não pode exceder 128 caracteres',
+    );
   });
 });

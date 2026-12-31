@@ -252,12 +252,12 @@ T13
 
 **Done when**:
 
-- [ ] DTOs validam `email` (max 150), `token` (max 256) e `newPassword` (max 128)
-- [ ] `requestPasswordReset` respeita feature flag (`503`), anti-enumeração (`200` neutro), cooldown 60s, TTL 30min, SHA-256, invalida tokens anteriores e usa `idempotencyKey`
-- [ ] `validateResetToken` retorna `{ valid: boolean }` (checa `usedAt`, `expiresAt`, `anonymizedAt`)
-- [ ] `resetPassword` valida política de 8 regras e senha diferente da atual antes de consumir o token, consome atomicamente em `$transaction` (`count === 1`), incrementa `tokenVersion` sem tocar em `McpApiKey` e dispara e-mail de confirmação não-bloqueante
-- [ ] `password-reset.service.spec.ts` e `dto-maxlength-validation.spec.ts` cobrem todos os cenários e edge cases
-- [ ] Gate check passes: `cd backend && npm test -- password-reset.service dto-maxlength-validation`
+- [x] DTOs validam `email` (max 150), `token` (max 256) e `newPassword` (max 128)
+- [x] `requestPasswordReset` respeita feature flag (`503`), anti-enumeração (`200` neutro), cooldown 60s, TTL 30min, SHA-256, invalida tokens anteriores e usa `idempotencyKey`
+- [x] `validateResetToken` retorna `{ valid: boolean }` (checa `usedAt`, `expiresAt`, `anonymizedAt`)
+- [x] `resetPassword` valida política de 8 regras e senha diferente da atual antes de consumir o token, consome atomicamente em `$transaction` (`count === 1`), incrementa `tokenVersion` sem tocar em `McpApiKey` e dispara e-mail de confirmação não-bloqueante
+- [x] `password-reset.service.spec.ts` e `dto-maxlength-validation.spec.ts` cobrem todos os cenários e edge cases
+- [x] Gate check passes: `cd backend && npm test -- password-reset.service dto-maxlength-validation`
 
 **Tests**: unit
 **Gate**: quick
