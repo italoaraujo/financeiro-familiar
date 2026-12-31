@@ -171,10 +171,10 @@ T6
 
 **Done when**:
 
-- [ ] `LastTransactionSuggestionResponse`, `ManualDirtyFields`, `createInitialDirtyFields`, `clearLastTransactionCache`, `fetchLastTransactionByDescription` e `resolveTransactionAutofill` implementados e exportados
-- [ ] Regras de resolução validadas contra listas ativas (`categories`, `accounts`, `cards`), respeitando `dirty.paymentMethod`, `dirty.categoryId`, `dirty.accountId`, `dirty.destinationAccountId` e `dirty.tags`
-- [ ] Prevenção de colisão `accountId === destinationAccountId` em `TRANSFER` e limpeza silenciosa de tags quando `suggestion.tags` for vazio e `!dirty.tags`
-- [ ] Gate check passes: `cd frontend && npm run lint && npm run build`
+- [x] `LastTransactionSuggestionResponse`, `ManualDirtyFields`, `createInitialDirtyFields`, `clearLastTransactionCache`, `fetchLastTransactionByDescription` e `resolveTransactionAutofill` implementados e exportados
+- [x] Regras de resolução validadas contra listas ativas (`categories`, `accounts`, `cards`), respeitando `dirty.paymentMethod`, `dirty.categoryId`, `dirty.accountId`, `dirty.destinationAccountId` e `dirty.tags`
+- [x] Prevenção de colisão `accountId === destinationAccountId` em `TRANSFER` e limpeza silenciosa de tags quando `suggestion.tags` for vazio e `!dirty.tags`
+- [x] Gate check passes: `cd frontend && npm run lint && npm run build`
 
 **Tests**: none
 **Gate**: build
