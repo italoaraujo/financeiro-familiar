@@ -1,11 +1,11 @@
 'use client';
 
-import React, { Suspense, useEffect, useState } from 'react';
+import React, { Suspense, useEffect, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import AppShell from '../../components/layout/AppShell';
 import { useAuth } from '../../context/AuthContext';
 import { apiRequest } from '../../lib/api';
-import { formatCurrency, formatDate, formatTransactionDateTime, getLocalDateInputValue, getLocalTimeInputValue } from '../../lib/formatters';
+import { formatCurrency, formatDate, formatTransactionDateTime } from '../../lib/formatters';
 import {
   Plus,
   Search,
@@ -25,6 +25,13 @@ import {
 import { Modal } from '../../components/ui/Modal';
 import { TagInput } from '../../components/ui/TagInput';
 import { AutocompleteInput, clearDescriptionCache } from '../../components/ui/AutocompleteInput';
+import {
+  clearLastTransactionCache,
+  createInitialDirtyFields,
+  fetchLastTransactionByDescription,
+  ManualDirtyFields,
+  resolveTransactionAutofill,
+} from '../../lib/transaction-autofill';
 import {
   DEFAULT_PERSON_SPLIT_VALUE,
   PersonSplitSelector,
@@ -76,13 +83,13 @@ function TransactionsContent() {
   // Modal State
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [modalType, setModalType] = useState<'EXPENSE' | 'INCOME' | 'TRANSFER'>('EXPENSE');
-  const [paymentMode, setPaymentMode] = useState<'ACCOUNT' | 'CARD'>('ACCOUNT');
+  const [paymentMode, setPaymentMode] = useState<'ACCOUNT' | 'CARD' | ''>('');
 
   // Form State
   const [amount, setAmount] = useState('');
   const [description, setDescription] = useState('');
-  const [transactionDate, setTransactionDate] = useState(() => getLocalDateInputValue());
-  const [transactionTime, setTransactionTime] = useState(() => getLocalTimeInputValue());
+  const [transactionDate, setTransactionDate] = useState('');
+  const [transactionTime, setTransactionTime] = useState('');
   const [categoryId, setCategoryId] = useState('');
   const [accountId, setAccountId] = useState('');
   const [destinationAccountId, setDestinationAccountId] = useState('');
@@ -96,6 +103,73 @@ function TransactionsContent() {
   const [isPrivate, setIsPrivate] = useState(false);
   const [notes, setNotes] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [flashedFields, setFlashedFields] = useState<
+    Partial<
+      Record<
+        'categoryId' | 'paymentMode' | 'accountId' | 'destinationAccountId' | 'creditCardId' | 'tags',
+        boolean
+      >
+    >
+  >({});
+  const dirtyFieldsRef = useRef<ManualDirtyFields>(createInitialDirtyFields());
+  const autofillRequestIdRef = useRef(0);
+  const autofillTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const formSnapshotRef = useRef({
+    isModalOpen: false,
+    modalType: 'EXPENSE' as 'EXPENSE' | 'INCOME' | 'TRANSFER',
+    selectedFamilyId: null as string | null,
+    categoryId: '',
+    paymentMode: '' as 'ACCOUNT' | 'CARD' | '',
+    accountId: '',
+    destinationAccountId: '',
+    creditCardId: '',
+    tags: [] as string[],
+    categories: [] as any[],
+    accounts: [] as any[],
+    cards: [] as any[],
+  });
+
+  useEffect(() => {
+    formSnapshotRef.current = {
+      isModalOpen,
+      modalType,
+      selectedFamilyId: selectedFamilyId ?? null,
+      categoryId,
+      paymentMode,
+      accountId,
+      destinationAccountId,
+      creditCardId,
+      tags,
+      categories,
+      accounts,
+      cards,
+    };
+  });
+
+  const clearAutofillFlash = () => {
+    if (autofillTimerRef.current) {
+      clearTimeout(autofillTimerRef.current);
+      autofillTimerRef.current = null;
+    }
+    setFlashedFields({});
+  };
+
+  const resetAutofillTracking = () => {
+    dirtyFieldsRef.current = createInitialDirtyFields();
+    autofillRequestIdRef.current += 1;
+    clearAutofillFlash();
+  };
+
+  useEffect(() => {
+    return () => {
+      autofillRequestIdRef.current += 1;
+      if (autofillTimerRef.current) {
+        clearTimeout(autofillTimerRef.current);
+        autofillTimerRef.current = null;
+      }
+      clearLastTransactionCache();
+    };
+  }, []);
 
   // Edit Modal State
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
@@ -143,7 +217,7 @@ function TransactionsContent() {
 
       setAccountId(accs && accs.length > 0 ? accs[0].id : '');
       setCreditCardId(cds && cds.length > 0 ? cds[0].id : '');
-      if (cats && cats.length > 0) setCategoryId(cats[0].id);
+      setCategoryId('');
     } catch (err) {
       console.error('Error loading auxiliary data:', err);
     }
@@ -175,8 +249,11 @@ function TransactionsContent() {
   };
 
   const openCreateModal = () => {
-    setTransactionDate(getLocalDateInputValue());
-    setTransactionTime(getLocalTimeInputValue());
+    resetAutofillTracking();
+    setTransactionDate('');
+    setTransactionTime('');
+    setPaymentMode('');
+    setCategoryId('');
     setIsModalOpen(true);
   };
 
@@ -191,6 +268,12 @@ function TransactionsContent() {
   }, [user, searchParams, isViewer, router]);
 
   useEffect(() => {
+    dirtyFieldsRef.current = createInitialDirtyFields();
+    autofillRequestIdRef.current += 1;
+    if (autofillTimerRef.current) {
+      clearTimeout(autofillTimerRef.current);
+      autofillTimerRef.current = null;
+    }
     if (user) {
       loadAuxData();
     }
@@ -211,8 +294,10 @@ function TransactionsContent() {
   const resetCreateForm = () => {
     setAmount('');
     setDescription('');
-    setTransactionDate(getLocalDateInputValue());
-    setTransactionTime(getLocalTimeInputValue());
+    setTransactionDate('');
+    setTransactionTime('');
+    setPaymentMode('');
+    setCategoryId('');
     setNotes('');
     setCreateSplitValue(DEFAULT_PERSON_SPLIT_VALUE);
     setIsCreateSplitValid(true);
@@ -223,11 +308,15 @@ function TransactionsContent() {
 
   const closeCreateModal = () => {
     setIsModalOpen(false);
+    resetAutofillTracking();
+    clearLastTransactionCache();
     resetCreateForm();
   };
 
   const handleModalTypeChange = (nextType: 'EXPENSE' | 'INCOME' | 'TRANSFER') => {
+    resetAutofillTracking();
     setModalType(nextType);
+    setCategoryId('');
     if (nextType !== 'EXPENSE') {
       setCreateSplitValue((prev) =>
         prev.mode === 'SPLIT'
@@ -238,8 +327,128 @@ function TransactionsContent() {
     }
   };
 
+  const handleCreateDescriptionChange = (nextValue: string) => {
+    autofillRequestIdRef.current += 1;
+    setDescription(nextValue);
+  };
+
+  const handleDescriptionSuggestionSelect = async (selected: string) => {
+    const requestId = ++autofillRequestIdRef.current;
+    const requestType = modalType;
+    const requestFamilyId = selectedFamilyId ?? null;
+
+    try {
+      const suggestion = await fetchLastTransactionByDescription({
+        type: requestType,
+        description: selected,
+        familyId: requestFamilyId,
+      });
+
+      if (requestId !== autofillRequestIdRef.current) return;
+
+      const snap = formSnapshotRef.current;
+      if (
+        !snap.isModalOpen ||
+        snap.modalType !== requestType ||
+        snap.selectedFamilyId !== requestFamilyId
+      ) {
+        return;
+      }
+
+      const { next } = resolveTransactionAutofill({
+        modalType: requestType,
+        suggestion,
+        dirty: dirtyFieldsRef.current,
+        current: {
+          categoryId: snap.categoryId,
+          paymentMode: snap.paymentMode,
+          accountId: snap.accountId,
+          destinationAccountId: snap.destinationAccountId,
+          creditCardId: snap.creditCardId,
+          tags: snap.tags,
+        },
+        options: {
+          categories: snap.categories,
+          accounts: snap.accounts,
+          cards: snap.cards,
+        },
+      });
+
+      const nextFlashed: Partial<
+        Record<
+          'categoryId' | 'paymentMode' | 'accountId' | 'destinationAccountId' | 'creditCardId' | 'tags',
+          boolean
+        >
+      > = {};
+
+      if (next.categoryId !== undefined) {
+        setCategoryId(next.categoryId);
+        nextFlashed.categoryId = true;
+      }
+      if (next.paymentMode !== undefined) {
+        setPaymentMode(next.paymentMode);
+        nextFlashed.paymentMode = true;
+      }
+      if (next.accountId !== undefined) {
+        setAccountId(next.accountId);
+        nextFlashed.accountId = true;
+      }
+      if (next.destinationAccountId !== undefined) {
+        setDestinationAccountId(next.destinationAccountId);
+        nextFlashed.destinationAccountId = true;
+      }
+      if (next.creditCardId !== undefined) {
+        setCreditCardId(next.creditCardId);
+        nextFlashed.creditCardId = true;
+      }
+      if (next.tags !== undefined) {
+        setTags(next.tags);
+        nextFlashed.tags = true;
+      }
+
+      if (Object.keys(nextFlashed).length > 0) {
+        if (autofillTimerRef.current) {
+          clearTimeout(autofillTimerRef.current);
+          autofillTimerRef.current = null;
+        }
+        setFlashedFields({});
+        requestAnimationFrame(() => {
+          setFlashedFields(nextFlashed);
+          autofillTimerRef.current = setTimeout(() => {
+            setFlashedFields({});
+            autofillTimerRef.current = null;
+          }, 1200);
+        });
+      } else {
+        clearAutofillFlash();
+      }
+    } catch (err) {
+      console.error('Falha ao buscar último lançamento para autopreenchimento:', err);
+    }
+  };
+
   const handleCreateTransaction = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    if (!transactionDate) {
+      alert('Informe a data do lançamento.');
+      return;
+    }
+
+    if (!transactionTime) {
+      alert('Informe o horário do lançamento.');
+      return;
+    }
+
+    if (modalType !== 'TRANSFER' && !categoryId) {
+      alert('Selecione uma categoria.');
+      return;
+    }
+
+    if (modalType === 'EXPENSE' && !paymentMode) {
+      alert('Selecione a forma de pagamento.');
+      return;
+    }
 
     if (isCardOverLimit) {
       alert(
@@ -301,6 +510,7 @@ function TransactionsContent() {
       }
 
       clearDescriptionCache();
+      clearLastTransactionCache();
       closeCreateModal();
       loadTransactions();
       loadAuxData();
@@ -319,6 +529,7 @@ function TransactionsContent() {
     try {
       await apiRequest(`/transactions/${id}`, { method: 'DELETE' });
       clearDescriptionCache();
+      clearLastTransactionCache();
       loadTransactions();
     } catch (err: any) {
       alert(err.message || 'Erro ao excluir transação');
@@ -414,6 +625,7 @@ function TransactionsContent() {
       });
 
       clearDescriptionCache();
+      clearLastTransactionCache();
       closeEditModal();
       loadTransactions();
       loadAuxData();
@@ -922,7 +1134,7 @@ function TransactionsContent() {
 
         {/* Create Transaction Modal */}
         <Modal isOpen={isModalOpen} onClose={closeCreateModal}>
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto p-4 sm:p-6 shadow-2xl relative my-auto">
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl w-[min(42rem,calc(100vw-2rem))] max-h-[90vh] overflow-y-auto p-4 sm:p-6 shadow-2xl relative m-auto">
               <button
                 onClick={closeCreateModal}
                 className="absolute right-3.5 top-3.5 text-slate-400 hover:text-white p-1.5 rounded-lg hover:bg-slate-800 transition-colors"
@@ -997,7 +1209,8 @@ function TransactionsContent() {
                     type={modalType}
                     familyId={selectedFamilyId}
                     value={description}
-                    onChange={setDescription}
+                    onChange={handleCreateDescriptionChange}
+                    onSelect={handleDescriptionSuggestionSelect}
                     placeholder={
                       modalType === 'EXPENSE'
                         ? 'Ex: Aluguel, Supermercado, Combustível...'
@@ -1026,10 +1239,11 @@ function TransactionsContent() {
                   </div>
                   <div className="min-w-0">
                     <label className="block text-xs font-semibold uppercase text-slate-400 mb-1">
-                      Horário (Opcional)
+                      Horário *
                     </label>
                     <input
                       type="time"
+                      required
                       value={transactionTime}
                       onChange={(e) => setTransactionTime(e.target.value)}
                       className="w-full max-w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2 text-xs sm:text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer"
@@ -1046,9 +1260,14 @@ function TransactionsContent() {
                       </label>
                       <select
                         value={accountId}
-                        onChange={(e) => setAccountId(e.target.value)}
+                        onChange={(e) => {
+                          dirtyFieldsRef.current.accountId = true;
+                          setAccountId(e.target.value);
+                        }}
                         required
-                        className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs sm:text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                        className={`w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs sm:text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500 ${
+                          flashedFields.accountId ? 'autofill-flash' : ''
+                        }`}
                       >
                         {accounts.map((acc) => (
                           <option key={acc.id} value={acc.id}>
@@ -1064,9 +1283,14 @@ function TransactionsContent() {
                       </label>
                       <select
                         value={destinationAccountId}
-                        onChange={(e) => setDestinationAccountId(e.target.value)}
+                        onChange={(e) => {
+                          dirtyFieldsRef.current.destinationAccountId = true;
+                          setDestinationAccountId(e.target.value);
+                        }}
                         required
-                        className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs sm:text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                        className={`w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs sm:text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500 ${
+                          flashedFields.destinationAccountId ? 'autofill-flash' : ''
+                        }`}
                       >
                         <option value="">Selecione...</option>
                         {accounts
@@ -1088,10 +1312,16 @@ function TransactionsContent() {
                       </label>
                       <select
                         value={categoryId}
-                        onChange={(e) => setCategoryId(e.target.value)}
+                        onChange={(e) => {
+                          dirtyFieldsRef.current.categoryId = true;
+                          setCategoryId(e.target.value);
+                        }}
                         required
-                        className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs sm:text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                        className={`w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs sm:text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500 ${
+                          flashedFields.categoryId ? 'autofill-flash' : ''
+                        }`}
                       >
+                        <option value="">Selecione...</option>
                         {categories
                           .filter((c) => !c.type || c.type === modalType)
                           .map((cat) => (
@@ -1106,15 +1336,23 @@ function TransactionsContent() {
                     {modalType === 'EXPENSE' && (
                       <div className="space-y-2.5 pt-1">
                         <label className="block text-xs font-semibold uppercase text-slate-400">
-                          Forma de Pagamento
+                          Forma de Pagamento *
                         </label>
-                        <div className="flex flex-col sm:flex-row gap-2 sm:gap-4">
+                        <div
+                          className={`flex flex-col sm:flex-row gap-2 sm:gap-4 rounded-xl border border-transparent px-2 py-1 -mx-2 transition-colors ${
+                            flashedFields.paymentMode ? 'autofill-flash' : ''
+                          }`}
+                        >
                           <label className="flex items-center gap-2 text-xs sm:text-sm text-slate-300 cursor-pointer">
                             <input
                               type="radio"
                               name="paymentMode"
+                              required
                               checked={paymentMode === 'ACCOUNT'}
-                              onChange={() => setPaymentMode('ACCOUNT')}
+                              onChange={() => {
+                                dirtyFieldsRef.current.paymentMethod = true;
+                                setPaymentMode('ACCOUNT');
+                              }}
                               className="accent-emerald-500"
                             />
                             <span>Conta Bancária / Dinheiro</span>
@@ -1123,20 +1361,30 @@ function TransactionsContent() {
                             <input
                               type="radio"
                               name="paymentMode"
+                              required
                               checked={paymentMode === 'CARD'}
-                              onChange={() => setPaymentMode('CARD')}
+                              onChange={() => {
+                                dirtyFieldsRef.current.paymentMethod = true;
+                                setPaymentMode('CARD');
+                              }}
                               className="accent-purple-500"
                             />
                             <span>Cartão de Crédito</span>
                           </label>
                         </div>
 
-                        {paymentMode === 'ACCOUNT' ? (
+                        {paymentMode === 'ACCOUNT' && (
                           <div>
                             <select
                               value={accountId}
-                              onChange={(e) => setAccountId(e.target.value)}
-                              className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs sm:text-sm text-white"
+                              required
+                              onChange={(e) => {
+                                dirtyFieldsRef.current.paymentMethod = true;
+                                setAccountId(e.target.value);
+                              }}
+                              className={`w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs sm:text-sm text-white ${
+                                flashedFields.accountId ? 'autofill-flash' : ''
+                              }`}
                             >
                               {accounts.map((acc) => (
                                 <option key={acc.id} value={acc.id}>
@@ -1145,14 +1393,22 @@ function TransactionsContent() {
                               ))}
                             </select>
                           </div>
-                        ) : (
+                        )}
+
+                        {paymentMode === 'CARD' && (
                           <div className="space-y-2">
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3">
                               <div>
                                 <select
                                   value={creditCardId}
-                                  onChange={(e) => setCreditCardId(e.target.value)}
-                                  className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs sm:text-sm text-white"
+                                  required
+                                  onChange={(e) => {
+                                    dirtyFieldsRef.current.paymentMethod = true;
+                                    setCreditCardId(e.target.value);
+                                  }}
+                                  className={`w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs sm:text-sm text-white ${
+                                    flashedFields.creditCardId ? 'autofill-flash' : ''
+                                  }`}
                                 >
                                   {cards.map((c) => (
                                     <option key={c.id} value={c.id}>
@@ -1190,8 +1446,13 @@ function TransactionsContent() {
                         </label>
                         <select
                           value={accountId}
-                          onChange={(e) => setAccountId(e.target.value)}
-                          className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs sm:text-sm text-white"
+                          onChange={(e) => {
+                            dirtyFieldsRef.current.accountId = true;
+                            setAccountId(e.target.value);
+                          }}
+                          className={`w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs sm:text-sm text-white ${
+                            flashedFields.accountId ? 'autofill-flash' : ''
+                          }`}
                         >
                           {accounts.map((acc) => (
                             <option key={acc.id} value={acc.id}>
@@ -1212,9 +1473,13 @@ function TransactionsContent() {
                     </label>
                     <TagInput
                       value={tags}
-                      onChange={setTags}
+                      onChange={(nextTags) => {
+                        dirtyFieldsRef.current.tags = true;
+                        setTags(nextTags);
+                      }}
                       familyId={selectedFamilyId}
                       placeholder="Adicionar tags (ex: #viagem, #festa)..."
+                      className={flashedFields.tags ? 'autofill-flash' : ''}
                     />
                   </div>
                 )}
@@ -1303,7 +1568,7 @@ function TransactionsContent() {
               canEditSplit && editSplitValue.mode === 'SPLIT' && !isEditSplitValid;
 
             return (
-              <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto p-4 sm:p-6 shadow-2xl relative my-auto">
+              <div className="bg-slate-900 border border-slate-800 rounded-2xl w-[min(42rem,calc(100vw-2rem))] max-h-[90vh] overflow-y-auto p-4 sm:p-6 shadow-2xl relative m-auto">
                 <button
                   type="button"
                   onClick={closeEditModal}

@@ -17,6 +17,8 @@ describe('SanitizerUtil - sanitizePayload', () => {
       passwordHash: '$2b$10$abcdefghijklmnopqrstuv',
       token: 'jwt.token.here',
       refreshToken: 'refresh.token.here',
+      resetToken: 'reset.token.here',
+      reset_token: 'reset.token.snake',
     };
 
     const result = sanitizePayload(input);
@@ -27,6 +29,8 @@ describe('SanitizerUtil - sanitizePayload', () => {
     expect(result.passwordHash).toBe('[REDACTED]');
     expect(result.token).toBe('[REDACTED]');
     expect(result.refreshToken).toBe('[REDACTED]');
+    expect(result.resetToken).toBe('[REDACTED]');
+    expect(result.reset_token).toBe('[REDACTED]');
   });
 
   it('deve mascarar recursivamente em objetos aninhados', () => {
