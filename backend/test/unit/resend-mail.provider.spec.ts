@@ -104,6 +104,50 @@ describe('ResendMailProvider & ConsoleMailProvider (MAIL-02, MAIL-03, MAIL-04)',
     );
   });
 
+  it('forwards inline CID attachments to the Resend SDK payload', async () => {
+    const sendMock = jest.fn().mockResolvedValue({
+      data: { id: 're_with_logo' },
+      error: null,
+      headers: null,
+    });
+    const provider = new ResendMailProvider({
+      apiKey,
+      from,
+      client: { emails: { send: sendMock } },
+    });
+    const logoBuffer = Buffer.from('fake-png-bytes');
+
+    const result = await provider.send({
+      to: 'joao@example.com',
+      subject: 'Com logo',
+      html: '<img src="cid:financas-familiar-logo" />',
+      text: 'Com logo',
+      attachments: [
+        {
+          filename: 'logo.png',
+          content: logoBuffer,
+          contentType: 'image/png',
+          contentId: 'financas-familiar-logo',
+        },
+      ],
+    });
+
+    expect(result).toEqual({ id: 're_with_logo', driver: 'resend' });
+    expect(sendMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        attachments: [
+          {
+            filename: 'logo.png',
+            content: logoBuffer,
+            contentType: 'image/png',
+            contentId: 'financas-familiar-logo',
+          },
+        ],
+      }),
+      undefined,
+    );
+  });
+
   it('retries on 429 honoring numeric retry-after header (capped) and succeeds', async () => {
     const sleep = jest.fn().mockResolvedValue(undefined);
     const sendMock = jest

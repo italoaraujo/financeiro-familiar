@@ -1,6 +1,10 @@
-import { Injectable, ServiceUnavailableException } from '@nestjs/common';
+import { Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
+import * as fs from 'fs';
+import * as path from 'path';
 import {
+  BRAND_LOGO_CONTENT_ID,
   DEFAULT_MAIL_FROM,
+  MailAttachment,
   MailDriver,
   MailProvider,
   MailSendOptions,
@@ -45,8 +49,39 @@ export function resolveMailDriver(env: NodeJS.ProcessEnv = process.env): MailDri
   return 'disabled';
 }
 
+let cachedBrandLogoBuffer: Buffer | null | undefined;
+
+function loadBrandLogoAttachment(): MailAttachment | null {
+  if (cachedBrandLogoBuffer === undefined) {
+    const candidatePaths = [
+      path.join(__dirname, 'assets', 'logo.png'),
+      path.join(process.cwd(), 'src', 'modules', 'mail', 'assets', 'logo.png'),
+    ];
+    let loaded: Buffer | null = null;
+    for (const candidate of candidatePaths) {
+      if (fs.existsSync(candidate)) {
+        loaded = fs.readFileSync(candidate);
+        break;
+      }
+    }
+    cachedBrandLogoBuffer = loaded;
+  }
+
+  if (!cachedBrandLogoBuffer) {
+    return null;
+  }
+
+  return {
+    filename: 'logo.png',
+    content: cachedBrandLogoBuffer,
+    contentType: 'image/png',
+    contentId: BRAND_LOGO_CONTENT_ID,
+  };
+}
+
 @Injectable()
 export class MailService {
+  private readonly logger = new Logger(MailService.name);
   private readonly driver: MailDriver;
   private readonly from: string;
   private readonly provider: MailProvider | null;
@@ -84,7 +119,24 @@ export class MailService {
       throw new ServiceUnavailableException('Serviço de e-mail não configurado nesta instância.');
     }
 
-    return this.provider.send(options);
+    const usesBrandLogoCid = options.html.includes(`cid:${BRAND_LOGO_CONTENT_ID}`);
+    const alreadyHasBrandLogo =
+      options.attachments?.some((att) => att.contentId === BRAND_LOGO_CONTENT_ID) ?? false;
+
+    let finalOptions = options;
+    if (usesBrandLogoCid && !alreadyHasBrandLogo) {
+      const logoAttachment = loadBrandLogoAttachment();
+      if (logoAttachment) {
+        finalOptions = {
+          ...options,
+          attachments: [...(options.attachments ?? []), logoAttachment],
+        };
+      } else {
+        this.logger.warn('Arquivo de logo do e-mail não encontrado; enviando sem anexo inline.');
+      }
+    }
+
+    return this.provider.send(finalOptions);
   }
 
   async sendPasswordResetEmail(params: SendPasswordResetEmailParams): Promise<MailSendResult> {

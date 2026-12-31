@@ -145,6 +145,65 @@ describe('MailService & MailModule (MAIL-01, MAIL-02, MAIL-04, MAIL-05)', () => 
     expect(callArg.tags).toEqual([{ name: 'category', value: 'password-changed' }]);
   });
 
+  it('auto-attaches cached brand logo inline when html references cid:financas-familiar-logo', async () => {
+    process.env.APP_ENV = 'development';
+    process.env.MAIL_DRIVER = 'console';
+    delete process.env.RESEND_API_KEY;
+
+    const service = new MailService();
+    const providerSendSpy = jest
+      .spyOn((service as any).provider, 'send')
+      .mockResolvedValue({ id: 'console-logo', driver: 'console' });
+
+    await service.send({
+      to: 'dev@example.com',
+      subject: 'Com Logo',
+      html: '<img src="cid:financas-familiar-logo" alt="Finanças Familiar" />',
+      text: 'Com Logo',
+    });
+
+    expect(providerSendSpy).toHaveBeenCalledTimes(1);
+    const withLogo = providerSendSpy.mock.calls[0][0] as any;
+    expect(withLogo.attachments).toHaveLength(1);
+    expect(withLogo.attachments[0]).toMatchObject({
+      filename: 'logo.png',
+      contentType: 'image/png',
+      contentId: 'financas-familiar-logo',
+    });
+    expect(Buffer.isBuffer(withLogo.attachments[0].content)).toBe(true);
+    expect(withLogo.attachments[0].content.length).toBeGreaterThan(0);
+
+    // Does not duplicate when caller already provides the same contentId
+    const customBuf = Buffer.from('custom');
+    await service.send({
+      to: 'dev@example.com',
+      subject: 'Logo Custom',
+      html: '<img src="cid:financas-familiar-logo" />',
+      text: 'Logo Custom',
+      attachments: [
+        {
+          filename: 'custom.png',
+          content: customBuf,
+          contentType: 'image/png',
+          contentId: 'financas-familiar-logo',
+        },
+      ],
+    });
+    const deduped = providerSendSpy.mock.calls[1][0] as any;
+    expect(deduped.attachments).toHaveLength(1);
+    expect(deduped.attachments[0].filename).toBe('custom.png');
+
+    // Does not attach when html does not reference cid:financas-familiar-logo
+    await service.send({
+      to: 'dev@example.com',
+      subject: 'Sem Logo',
+      html: '<p>Sem imagem</p>',
+      text: 'Sem imagem',
+    });
+    const withoutLogo = providerSendSpy.mock.calls[2][0] as any;
+    expect(withoutLogo.attachments).toBeUndefined();
+  });
+
   it('registers MailModule as @Global() and imports it in AppModule', () => {
     const isGlobal = Reflect.getMetadata('__module:global__', MailModule);
     const exportsList = Reflect.getMetadata('exports', MailModule);

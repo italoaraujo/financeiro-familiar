@@ -1,7 +1,7 @@
 import { Logger } from '@nestjs/common';
 import { Resend } from 'resend';
 import { maskEmail } from '../../../common/utils/sanitizer.util';
-import { MailProvider, MailSendOptions, MailSendResult } from '../mail.types';
+import { MailAttachment, MailProvider, MailSendOptions, MailSendResult } from '../mail.types';
 
 export interface ResendEmailClientLike {
   emails: {
@@ -14,6 +14,7 @@ export interface ResendEmailClientLike {
         text: string;
         replyTo?: string;
         tags?: Array<{ name: string; value: string }>;
+        attachments?: MailAttachment[];
       },
       options?: { idempotencyKey?: string },
     ) => Promise<{
@@ -117,6 +118,7 @@ export class ResendMailProvider implements MailProvider {
       text: options.text,
       ...(options.replyTo ? { replyTo: options.replyTo } : {}),
       ...(options.tags ? { tags: options.tags } : {}),
+      ...(options.attachments?.length ? { attachments: options.attachments } : {}),
     };
     const requestOptions = options.idempotencyKey
       ? { idempotencyKey: options.idempotencyKey }

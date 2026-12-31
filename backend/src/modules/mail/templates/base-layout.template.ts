@@ -1,3 +1,5 @@
+import { BRAND_LOGO_CONTENT_ID } from '../mail.types';
+
 const HTML_ESCAPE_MAP: Record<string, string> = {
   '&': '&amp;',
   '<': '&lt;',
@@ -18,6 +20,7 @@ export interface BaseEmailLayoutOptions {
   title: string;
   bodyHtml: string;
   footerNote?: string;
+  logoSrc?: string;
 }
 
 /**
@@ -27,6 +30,7 @@ export interface BaseEmailLayoutOptions {
 export function renderBaseEmailLayout(options: BaseEmailLayoutOptions): string {
   const preheader = escapeHtml(options.preheader);
   const title = escapeHtml(options.title);
+  const logoSrc = escapeHtml(options.logoSrc ?? `cid:${BRAND_LOGO_CONTENT_ID}`);
   const footerNote = escapeHtml(
     options.footerNote ??
       'Este é um e-mail automático do Finanças Familiar. Não responda a esta mensagem.',
@@ -51,8 +55,10 @@ export function renderBaseEmailLayout(options: BaseEmailLayoutOptions): string {
             <td style="padding:24px 32px;background-color:#0f172a;border-bottom:1px solid #334155;" bgcolor="#0f172a">
               <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;">
                 <tr>
-                  <td style="width:12px;height:12px;background-color:#10b981;border-radius:9999px;" bgcolor="#10b981">&nbsp;</td>
-                  <td style="padding-left:10px;font-size:18px;font-weight:700;color:#f8fafc;letter-spacing:-0.01em;">
+                  <td style="width:36px;height:36px;vertical-align:middle;">
+                    <img src="${logoSrc}" alt="Finanças Familiar" width="36" height="36" style="display:block;width:36px;height:36px;border:0;outline:none;text-decoration:none;" />
+                  </td>
+                  <td style="padding-left:12px;vertical-align:middle;font-size:18px;font-weight:700;color:#f8fafc;letter-spacing:-0.01em;">
                     Finanças Familiar
                   </td>
                 </tr>

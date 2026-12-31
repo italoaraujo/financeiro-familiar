@@ -25,12 +25,26 @@ describe('Mail templates (MAIL-06)', () => {
 
     expect(html).toContain('role="presentation"');
     expect(html).toContain('#0f172a');
-    expect(html).toContain('#10b981');
+    expect(html).toContain('<img src="cid:financas-familiar-logo" alt="Finanças Familiar"');
     expect(html).toContain('&lt;b&gt;pre&lt;/b&gt;');
     expect(html).toContain('Título &lt;XSS&gt;');
     expect(html).toContain('<p>Corpo seguro</p>');
     expect(html).toContain('Rodapé &quot;seguro&quot;');
     expect(html).not.toContain('Título <XSS>');
+  });
+
+  it('renderBaseEmailLayout must escape custom logoSrc attribute', () => {
+    const html = renderBaseEmailLayout({
+      preheader: 'p',
+      title: 't',
+      bodyHtml: '<p>b</p>',
+      logoSrc: 'https://cdn.example.com/logo.png" onerror="alert(1)',
+    });
+
+    expect(html).toContain(
+      'src="https://cdn.example.com/logo.png&quot; onerror=&quot;alert(1)"',
+    );
+    expect(html).not.toContain('onerror="alert(1)"');
   });
 
   it('renderPasswordResetEmail must escape userName and resetUrl, include expiration and plain text', () => {
