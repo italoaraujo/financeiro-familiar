@@ -1,6 +1,6 @@
 'use client';
 
-import React, { Suspense, useEffect, useState } from 'react';
+import React, { Suspense, useEffect, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import AppShell from '../../components/layout/AppShell';
 import { useAuth } from '../../context/AuthContext';
@@ -21,10 +21,18 @@ import {
   User,
   Users,
   X,
+  Sparkles,
 } from 'lucide-react';
 import { Modal } from '../../components/ui/Modal';
 import { TagInput } from '../../components/ui/TagInput';
 import { AutocompleteInput, clearDescriptionCache } from '../../components/ui/AutocompleteInput';
+import {
+  clearLastTransactionCache,
+  createInitialDirtyFields,
+  fetchLastTransactionByDescription,
+  ManualDirtyFields,
+  resolveTransactionAutofill,
+} from '../../lib/transaction-autofill';
 import {
   DEFAULT_PERSON_SPLIT_VALUE,
   PersonSplitSelector,
@@ -96,6 +104,66 @@ function TransactionsContent() {
   const [isPrivate, setIsPrivate] = useState(false);
   const [notes, setNotes] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [autofillNotice, setAutofillNotice] = useState<string | null>(null);
+  const dirtyFieldsRef = useRef<ManualDirtyFields>(createInitialDirtyFields());
+  const autofillRequestIdRef = useRef(0);
+  const autofillTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const formSnapshotRef = useRef({
+    isModalOpen: false,
+    modalType: 'EXPENSE' as 'EXPENSE' | 'INCOME' | 'TRANSFER',
+    selectedFamilyId: null as string | null,
+    categoryId: '',
+    paymentMode: 'ACCOUNT' as 'ACCOUNT' | 'CARD',
+    accountId: '',
+    destinationAccountId: '',
+    creditCardId: '',
+    tags: [] as string[],
+    categories: [] as any[],
+    accounts: [] as any[],
+    cards: [] as any[],
+  });
+
+  useEffect(() => {
+    formSnapshotRef.current = {
+      isModalOpen,
+      modalType,
+      selectedFamilyId: selectedFamilyId ?? null,
+      categoryId,
+      paymentMode,
+      accountId,
+      destinationAccountId,
+      creditCardId,
+      tags,
+      categories,
+      accounts,
+      cards,
+    };
+  });
+
+  const clearAutofillNotice = () => {
+    if (autofillTimerRef.current) {
+      clearTimeout(autofillTimerRef.current);
+      autofillTimerRef.current = null;
+    }
+    setAutofillNotice(null);
+  };
+
+  const resetAutofillTracking = () => {
+    dirtyFieldsRef.current = createInitialDirtyFields();
+    autofillRequestIdRef.current += 1;
+    clearAutofillNotice();
+  };
+
+  useEffect(() => {
+    return () => {
+      autofillRequestIdRef.current += 1;
+      if (autofillTimerRef.current) {
+        clearTimeout(autofillTimerRef.current);
+        autofillTimerRef.current = null;
+      }
+      clearLastTransactionCache();
+    };
+  }, []);
 
   // Edit Modal State
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
@@ -175,6 +243,7 @@ function TransactionsContent() {
   };
 
   const openCreateModal = () => {
+    resetAutofillTracking();
     setTransactionDate(getLocalDateInputValue());
     setTransactionTime(getLocalTimeInputValue());
     setIsModalOpen(true);
@@ -191,6 +260,12 @@ function TransactionsContent() {
   }, [user, searchParams, isViewer, router]);
 
   useEffect(() => {
+    dirtyFieldsRef.current = createInitialDirtyFields();
+    autofillRequestIdRef.current += 1;
+    if (autofillTimerRef.current) {
+      clearTimeout(autofillTimerRef.current);
+      autofillTimerRef.current = null;
+    }
     if (user) {
       loadAuxData();
     }
@@ -223,10 +298,13 @@ function TransactionsContent() {
 
   const closeCreateModal = () => {
     setIsModalOpen(false);
+    resetAutofillTracking();
+    clearLastTransactionCache();
     resetCreateForm();
   };
 
   const handleModalTypeChange = (nextType: 'EXPENSE' | 'INCOME' | 'TRANSFER') => {
+    resetAutofillTracking();
     setModalType(nextType);
     if (nextType !== 'EXPENSE') {
       setCreateSplitValue((prev) =>
@@ -235,6 +313,79 @@ function TransactionsContent() {
           : prev,
       );
       setIsCreateSplitValid(true);
+    }
+  };
+
+  const handleCreateDescriptionChange = (nextValue: string) => {
+    autofillRequestIdRef.current += 1;
+    setDescription(nextValue);
+  };
+
+  const handleDescriptionSuggestionSelect = async (selected: string) => {
+    const requestId = ++autofillRequestIdRef.current;
+    const requestType = modalType;
+    const requestFamilyId = selectedFamilyId ?? null;
+
+    try {
+      const suggestion = await fetchLastTransactionByDescription({
+        type: requestType,
+        description: selected,
+        familyId: requestFamilyId,
+      });
+
+      if (requestId !== autofillRequestIdRef.current) return;
+
+      const snap = formSnapshotRef.current;
+      if (
+        !snap.isModalOpen ||
+        snap.modalType !== requestType ||
+        snap.selectedFamilyId !== requestFamilyId
+      ) {
+        return;
+      }
+
+      const { next, filledLabels } = resolveTransactionAutofill({
+        modalType: requestType,
+        suggestion,
+        dirty: dirtyFieldsRef.current,
+        current: {
+          categoryId: snap.categoryId,
+          paymentMode: snap.paymentMode,
+          accountId: snap.accountId,
+          destinationAccountId: snap.destinationAccountId,
+          creditCardId: snap.creditCardId,
+          tags: snap.tags,
+        },
+        options: {
+          categories: snap.categories,
+          accounts: snap.accounts,
+          cards: snap.cards,
+        },
+      });
+
+      if (next.categoryId !== undefined) setCategoryId(next.categoryId);
+      if (next.paymentMode !== undefined) setPaymentMode(next.paymentMode);
+      if (next.accountId !== undefined) setAccountId(next.accountId);
+      if (next.destinationAccountId !== undefined) {
+        setDestinationAccountId(next.destinationAccountId);
+      }
+      if (next.creditCardId !== undefined) setCreditCardId(next.creditCardId);
+      if (next.tags !== undefined) setTags(next.tags);
+
+      if (filledLabels.length > 0) {
+        if (autofillTimerRef.current) {
+          clearTimeout(autofillTimerRef.current);
+        }
+        setAutofillNotice(`Preenchido pelo último lançamento: ${filledLabels.join(', ')}`);
+        autofillTimerRef.current = setTimeout(() => {
+          setAutofillNotice(null);
+          autofillTimerRef.current = null;
+        }, 5000);
+      } else {
+        clearAutofillNotice();
+      }
+    } catch (err) {
+      console.error('Falha ao buscar último lançamento para autopreenchimento:', err);
     }
   };
 
@@ -301,6 +452,7 @@ function TransactionsContent() {
       }
 
       clearDescriptionCache();
+      clearLastTransactionCache();
       closeCreateModal();
       loadTransactions();
       loadAuxData();
@@ -319,6 +471,7 @@ function TransactionsContent() {
     try {
       await apiRequest(`/transactions/${id}`, { method: 'DELETE' });
       clearDescriptionCache();
+      clearLastTransactionCache();
       loadTransactions();
     } catch (err: any) {
       alert(err.message || 'Erro ao excluir transação');
@@ -414,6 +567,7 @@ function TransactionsContent() {
       });
 
       clearDescriptionCache();
+      clearLastTransactionCache();
       closeEditModal();
       loadTransactions();
       loadAuxData();
@@ -997,7 +1151,8 @@ function TransactionsContent() {
                     type={modalType}
                     familyId={selectedFamilyId}
                     value={description}
-                    onChange={setDescription}
+                    onChange={handleCreateDescriptionChange}
+                    onSelect={handleDescriptionSuggestionSelect}
                     placeholder={
                       modalType === 'EXPENSE'
                         ? 'Ex: Aluguel, Supermercado, Combustível...'
@@ -1008,6 +1163,26 @@ function TransactionsContent() {
                     required
                     className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2 sm:py-2.5 text-xs sm:text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
                   />
+                  {autofillNotice && (
+                    <div
+                      role="status"
+                      aria-live="polite"
+                      className="mt-2 flex items-center justify-between gap-2 rounded-lg bg-emerald-500/10 border border-emerald-500/25 px-3 py-1.5 text-[11px] sm:text-xs text-emerald-300"
+                    >
+                      <span className="flex items-center gap-1.5 min-w-0">
+                        <Sparkles className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
+                        <span className="truncate">{autofillNotice}</span>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={clearAutofillNotice}
+                        aria-label="Dispensar aviso de preenchimento automático"
+                        className="text-emerald-400/80 hover:text-emerald-200 p-0.5 rounded transition-colors shrink-0"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  )}
                 </div>
 
                 {/* Date and Time */}
@@ -1046,7 +1221,10 @@ function TransactionsContent() {
                       </label>
                       <select
                         value={accountId}
-                        onChange={(e) => setAccountId(e.target.value)}
+                        onChange={(e) => {
+                          dirtyFieldsRef.current.accountId = true;
+                          setAccountId(e.target.value);
+                        }}
                         required
                         className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs sm:text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
                       >
@@ -1064,7 +1242,10 @@ function TransactionsContent() {
                       </label>
                       <select
                         value={destinationAccountId}
-                        onChange={(e) => setDestinationAccountId(e.target.value)}
+                        onChange={(e) => {
+                          dirtyFieldsRef.current.destinationAccountId = true;
+                          setDestinationAccountId(e.target.value);
+                        }}
                         required
                         className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs sm:text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
                       >
@@ -1088,7 +1269,10 @@ function TransactionsContent() {
                       </label>
                       <select
                         value={categoryId}
-                        onChange={(e) => setCategoryId(e.target.value)}
+                        onChange={(e) => {
+                          dirtyFieldsRef.current.categoryId = true;
+                          setCategoryId(e.target.value);
+                        }}
                         required
                         className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs sm:text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
                       >
@@ -1114,7 +1298,10 @@ function TransactionsContent() {
                               type="radio"
                               name="paymentMode"
                               checked={paymentMode === 'ACCOUNT'}
-                              onChange={() => setPaymentMode('ACCOUNT')}
+                              onChange={() => {
+                                dirtyFieldsRef.current.paymentMethod = true;
+                                setPaymentMode('ACCOUNT');
+                              }}
                               className="accent-emerald-500"
                             />
                             <span>Conta Bancária / Dinheiro</span>
@@ -1124,7 +1311,10 @@ function TransactionsContent() {
                               type="radio"
                               name="paymentMode"
                               checked={paymentMode === 'CARD'}
-                              onChange={() => setPaymentMode('CARD')}
+                              onChange={() => {
+                                dirtyFieldsRef.current.paymentMethod = true;
+                                setPaymentMode('CARD');
+                              }}
                               className="accent-purple-500"
                             />
                             <span>Cartão de Crédito</span>
@@ -1135,7 +1325,10 @@ function TransactionsContent() {
                           <div>
                             <select
                               value={accountId}
-                              onChange={(e) => setAccountId(e.target.value)}
+                              onChange={(e) => {
+                                dirtyFieldsRef.current.paymentMethod = true;
+                                setAccountId(e.target.value);
+                              }}
                               className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs sm:text-sm text-white"
                             >
                               {accounts.map((acc) => (
@@ -1151,7 +1344,10 @@ function TransactionsContent() {
                               <div>
                                 <select
                                   value={creditCardId}
-                                  onChange={(e) => setCreditCardId(e.target.value)}
+                                  onChange={(e) => {
+                                    dirtyFieldsRef.current.paymentMethod = true;
+                                    setCreditCardId(e.target.value);
+                                  }}
                                   className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs sm:text-sm text-white"
                                 >
                                   {cards.map((c) => (
@@ -1190,7 +1386,10 @@ function TransactionsContent() {
                         </label>
                         <select
                           value={accountId}
-                          onChange={(e) => setAccountId(e.target.value)}
+                          onChange={(e) => {
+                            dirtyFieldsRef.current.accountId = true;
+                            setAccountId(e.target.value);
+                          }}
                           className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs sm:text-sm text-white"
                         >
                           {accounts.map((acc) => (
@@ -1212,7 +1411,10 @@ function TransactionsContent() {
                     </label>
                     <TagInput
                       value={tags}
-                      onChange={setTags}
+                      onChange={(nextTags) => {
+                        dirtyFieldsRef.current.tags = true;
+                        setTags(nextTags);
+                      }}
                       familyId={selectedFamilyId}
                       placeholder="Adicionar tags (ex: #viagem, #festa)..."
                     />

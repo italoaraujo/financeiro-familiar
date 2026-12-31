@@ -6,10 +6,10 @@ Atualmente, ao selecionar uma descrição no autocomplete do modal de novo lanç
 
 ## Goals
 
-- [ ] Disponibilizar consulta backend segura e otimizada (`GET /transactions/last-by-description`) que retorna os metadados do último lançamento criado (`createdAt DESC`) correspondente à descrição, tipo e escopo (pessoal/familiar) selecionados.
-- [ ] Autopreencher automaticamente no modal de Novo Lançamento os campos correspondentes ao selecionar uma sugestão do autocomplete nas 3 abas: Despesa (categoria, forma de pagamento, conta/cartão e tags), Receita (categoria, conta de destino e tags) e Transferência (conta origem e conta destino).
-- [ ] Respeitar integralmente edições manuais do usuário no modal (preenchendo apenas campos não editados manualmente) e aplicar fallback seguro quando categoria, conta, cartão ou tag do último registro estiver arquivado ou excluído.
-- [ ] Manter o dropdown atual simples (apenas descrição) e exibir um aviso visual sutil temporário no modal informando os campos preenchidos automaticamente, preservando o modal de Edição restrito apenas à descrição.
+- [x] Disponibilizar consulta backend segura e otimizada (`GET /transactions/last-by-description`) que retorna os metadados do último lançamento criado (`createdAt DESC`) correspondente à descrição, tipo e escopo (pessoal/familiar) selecionados.
+- [x] Autopreencher automaticamente no modal de Novo Lançamento os campos correspondentes ao selecionar uma sugestão do autocomplete nas 3 abas: Despesa (categoria, forma de pagamento, conta/cartão e tags), Receita (categoria, conta de destino e tags) e Transferência (conta origem e conta destino).
+- [x] Respeitar integralmente edições manuais do usuário no modal (preenchendo apenas campos não editados manualmente) e aplicar fallback seguro quando categoria, conta, cartão ou tag do último registro estiver arquivado ou excluído.
+- [x] Manter o dropdown atual simples (apenas descrição) e exibir um aviso visual sutil temporário no modal informando os campos preenchidos automaticamente, preservando o modal de Edição restrito apenas à descrição.
 
 ## Out of Scope
 
@@ -125,15 +125,15 @@ Each requirement gets a unique ID for tracking across design, tasks, and validat
 | AFILL-04 | P1: Consulta do Último Registro por Descrição no Backend | Tasks (T2) | Verified |
 | AFILL-05 | P1: Consulta do Último Registro por Descrição no Backend | Tasks (T2) | Verified |
 | AFILL-06 | P1: Consulta do Último Registro por Descrição no Backend | Tasks (T2) | Verified |
-| AFILL-07 | P2: Autopreenchimento Inteligente no Modal de Novo Lançamento | Tasks (T4, T5, T6) | Implementing |
-| AFILL-08 | P2: Autopreenchimento Inteligente no Modal de Novo Lançamento | Tasks (T4, T6) | Implementing |
-| AFILL-09 | P2: Autopreenchimento Inteligente no Modal de Novo Lançamento | Tasks (T4, T6) | Implementing |
-| AFILL-10 | P2: Autopreenchimento Inteligente no Modal de Novo Lançamento | Tasks (T4, T6) | Implementing |
-| AFILL-11 | P2: Autopreenchimento Inteligente no Modal de Novo Lançamento | Tasks (T6) | In Tasks |
-| AFILL-12 | P2: Autopreenchimento Inteligente no Modal de Novo Lançamento | Tasks (T5, T6) | In Tasks |
-| AFILL-13 | P3: Feedback Visual Sutil, Cache e Resiliência | Tasks (T5, T6) | In Tasks |
-| AFILL-14 | P3: Feedback Visual Sutil, Cache e Resiliência | Tasks (T4, T6) | Implementing |
-| AFILL-15 | P3: Feedback Visual Sutil, Cache e Resiliência | Tasks (T6) | In Tasks |
+| AFILL-07 | P2: Autopreenchimento Inteligente no Modal de Novo Lançamento | Tasks (T4, T5, T6) | Verified |
+| AFILL-08 | P2: Autopreenchimento Inteligente no Modal de Novo Lançamento | Tasks (T4, T6) | Verified |
+| AFILL-09 | P2: Autopreenchimento Inteligente no Modal de Novo Lançamento | Tasks (T4, T6) | Verified |
+| AFILL-10 | P2: Autopreenchimento Inteligente no Modal de Novo Lançamento | Tasks (T4, T6) | Verified |
+| AFILL-11 | P2: Autopreenchimento Inteligente no Modal de Novo Lançamento | Tasks (T6) | Verified |
+| AFILL-12 | P2: Autopreenchimento Inteligente no Modal de Novo Lançamento | Tasks (T5, T6) | Verified |
+| AFILL-13 | P3: Feedback Visual Sutil, Cache e Resiliência | Tasks (T5, T6) | Verified |
+| AFILL-14 | P3: Feedback Visual Sutil, Cache e Resiliência | Tasks (T4, T6) | Verified |
+| AFILL-15 | P3: Feedback Visual Sutil, Cache e Resiliência | Tasks (T6) | Verified |
 
 **Coverage:** 15 total, 15 mapped to tasks, 0 unmapped
 
@@ -143,7 +143,7 @@ Each requirement gets a unique ID for tracking across design, tasks, and validat
 
 How we know the feature is successful:
 
-- [ ] Selecionar uma sugestão de descrição no modal de Novo Lançamento preenche automaticamente categoria, forma de pagamento, cartão/conta e tags em Despesa, categoria, conta e tags em Receita, e conta origem/destino em Transferência, com base no último lançamento criado (`createdAt DESC`).
-- [ ] Edições manuais feitas antes da seleção nunca são sobrescritas, e itens arquivados/excluídos nunca quebram o formulário ou geram seleções inválidas.
-- [ ] Modal de Edição permanece isolado preenchendo apenas a descrição, e `GET /transactions/descriptions` mantém 100% de retrocompatibilidade.
-- [ ] 100% dos testes unitários do backend (`npm test`), build do backend (`npm run build`), lint (`npm run lint`) e build do frontend (`npm run build`) passam sem erros.
+- [x] Selecionar uma sugestão de descrição no modal de Novo Lançamento preenche automaticamente categoria, forma de pagamento, cartão/conta e tags em Despesa, categoria, conta e tags em Receita, e conta origem/destino em Transferência, com base no último lançamento criado (`createdAt DESC`).
+- [x] Edições manuais feitas antes da seleção nunca são sobrescritas, e itens arquivados/excluídos nunca quebram o formulário ou geram seleções inválidas.
+- [x] Modal de Edição permanece isolado preenchendo apenas a descrição, e `GET /transactions/descriptions` mantém 100% de retrocompatibilidade.
+- [x] 100% dos testes unitários do backend (`npm test`), build do backend (`npm run build`), lint (`npm run lint`) e build do frontend (`npm run build`) passam sem erros.

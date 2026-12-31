@@ -9,7 +9,7 @@ Implement these tasks with the `tlc-spec-driven` skill: **activate it by name an
 ---
 
 **Design**: `.specs/features/autocomplete-campos/design.md`
-**Status**: In Progress
+**Status**: Done
 
 ---
 
@@ -227,12 +227,12 @@ T6
 
 **Done when**:
 
-- [ ] `AutocompleteInput` do modal de Novo Lançamento conectado a `handleDescriptionSuggestionSelect` via `onSelect`, enquanto modal de Edição permanece sem `onSelect`
-- [ ] Handlers manuais de `categoryId`, `paymentMode`, `accountId` (Despesa/Receita/Transferência), `creditCardId`, `destinationAccountId` e `tags` atualizam `dirtyFieldsRef.current` (com `paymentMethod` travado ao alterar `paymentMode`, `accountId` ou `creditCardId` em Despesa)
-- [ ] Troca de aba, fechamento/abertura do modal e mudança de família resetam `dirtyFieldsRef`, limpam o aviso e incrementam `autofillRequestIdRef` para descartar respostas obsoletas
-- [ ] `clearLastTransactionCache()` chamado em `handleCreateTransaction`, `handleUpdateTransaction`, `handleDelete`, fechamento do modal e unmount
-- [ ] Aviso visual sutil temporário (5s, com botão de fechar) exibido somente quando `filledLabels.length > 0`, listando os campos preenchidos
-- [ ] Gate check passes: `cd backend && npm test && npm run build && cd ../frontend && npm run lint && npm run build`
+- [x] `AutocompleteInput` do modal de Novo Lançamento conectado a `handleDescriptionSuggestionSelect` via `onSelect`, enquanto modal de Edição permanece sem `onSelect`
+- [x] Handlers manuais de `categoryId`, `paymentMode`, `accountId` (Despesa/Receita/Transferência), `creditCardId`, `destinationAccountId` e `tags` atualizam `dirtyFieldsRef.current` (com `paymentMethod` travado ao alterar `paymentMode`, `accountId` ou `creditCardId` em Despesa)
+- [x] Troca de aba, fechamento/abertura do modal e mudança de família resetam `dirtyFieldsRef`, limpam o aviso e incrementam `autofillRequestIdRef` para descartar respostas obsoletas
+- [x] `clearLastTransactionCache()` chamado em `handleCreateTransaction`, `handleUpdateTransaction`, `handleDelete`, fechamento do modal e unmount
+- [x] Aviso visual sutil temporário (5s, com botão de fechar) exibido somente quando `filledLabels.length > 0`, listando os campos preenchidos
+- [x] Gate check passes: `cd backend && npm test && npm run build && cd ../frontend && npm run lint && npm run build`
 
 **Tests**: none
 **Gate**: build
