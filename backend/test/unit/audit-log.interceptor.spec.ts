@@ -371,4 +371,29 @@ describe('AuditLogInterceptor', () => {
       },
     });
   });
+
+  it('deve ignorar POST /webhooks/resend bruto (com ou sem barra final)', (done) => {
+    const webhookCtx = createMockContext('POST', '/webhooks/resend', {
+      type: 'email.bounced',
+      data: { to: ['user@example.com'] },
+    });
+    const webhookTrailingCtx = createMockContext('POST', '/webhooks/resend/', {
+      type: 'email.complained',
+      data: { to: ['user@example.com'] },
+    });
+    const next: CallHandler = { handle: () => of({ received: true }) };
+
+    interceptor.intercept(webhookCtx, next).subscribe({
+      next: () => {
+        expect(auditLogsService.createLog).not.toHaveBeenCalled();
+
+        interceptor.intercept(webhookTrailingCtx, next).subscribe({
+          next: () => {
+            expect(auditLogsService.createLog).not.toHaveBeenCalled();
+            done();
+          },
+        });
+      },
+    });
+  });
 });

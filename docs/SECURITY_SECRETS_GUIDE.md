@@ -160,6 +160,7 @@ O envio de e-mails (recuperação de senha e confirmações) usa o módulo globa
 | `MAIL_FROM` | Remetente padrão dos e-mails | `Financeiro Familiar <nao-responda@mail.italoaraujo.dev>` |
 | `MAIL_DRIVER` | Driver ativo (`auto`, `resend`, `console`, `disabled`) | `auto` usa `resend` quando `RESEND_API_KEY` está definida. **`console` funciona apenas com `APP_ENV=development`** (fora desse ambiente é tratado como `disabled`). |
 | `FRONTEND_URL` | URL base dos links enviados nos e-mails | Fallback para a primeira origem de `ALLOWED_ORIGINS` ou `http://localhost:3000`. |
+| `RESEND_WEBHOOK_SECRET` | Segredo de assinatura Svix (`whsec_...`) para `POST /webhooks/resend` | Fail-closed: vazio faz o endpoint retornar `HTTP 503`. Nunca commitar ou expor em logs. |
 
 ### 7.2. Governança e Rotação de `RESEND_API_KEY`
 
@@ -171,3 +172,16 @@ O envio de e-mails (recuperação de senha e confirmações) usa o módulo globa
   4. Valide o envio em produção (ex.: solicitação de recuperação de senha) e confirme entrega nos logs mascarados (`driver: 'resend'`).
   5. Revogue imediatamente a chave anterior no painel do Resend.
 - **Desativação de emergência:** remova `RESEND_API_KEY` ou defina `MAIL_DRIVER=disabled` e reinicie `api`. O sistema oculta o link de recuperação no `/login` e responde `HTTP 503` nos endpoints de recuperação.
+
+### 7.3. Registro e Rotação do Webhook de Entregabilidade (`POST /webhooks/resend`)
+
+O endpoint `POST /webhooks/resend` valida a assinatura criptográfica Svix (`svix-id`, `svix-timestamp`, `svix-signature`) sobre o corpo bruto da requisição (`rawBody: true`), registra alertas mascarados em log e grava `MailDeliverability` em `audit_logs` para `email.bounced` e `email.complained`.
+
+1. Com a API publicada em HTTPS, registre o webhook no Resend:
+   ```bash
+   npx resend-cli@latest webhooks create \
+     --endpoint https://<sua-api>/webhooks/resend \
+     --events email.bounced email.complained
+   ```
+2. Salve o valor `signing_secret` (`whsec_...`) retornado na variável `RESEND_WEBHOOK_SECRET` do `.env` de produção (ou Secret Manager) e reinicie o serviço `api`.
+3. **Rotação do segredo:** execute `npx resend-cli@latest webhooks rotate-signing-secret <webhook-id>`, atualize `RESEND_WEBHOOK_SECRET` e reinicie `api`.
