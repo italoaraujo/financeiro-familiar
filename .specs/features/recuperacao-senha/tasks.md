@@ -309,9 +309,9 @@ T13
 
 **Done when**:
 
-- [ ] `runLgpdPurge` remove `passwordResetToken` com `expiresAt < now` ou `usedAt != null` e retorna `passwordResetTokensDeleted`
-- [ ] `backend/test/unit/lgpd-purge.spec.ts` valida a contagem e critérios de remoção
-- [ ] Gate check passes: `cd backend && npm run build && npm test`
+- [x] `runLgpdPurge` remove `passwordResetToken` com `expiresAt < now` ou `usedAt != null` e retorna `passwordResetTokensDeleted`
+- [x] `backend/test/unit/lgpd-purge.spec.ts` valida a contagem e critérios de remoção
+- [x] Gate check passes: `cd backend && npm run build && npm test`
 
 **Tests**: unit
 **Gate**: build

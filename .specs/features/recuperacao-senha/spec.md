@@ -155,7 +155,7 @@ Each requirement gets a unique ID for tracking across design, tasks, and validat
 | PWD-07 | P1: Validação, Redefinição e Sessões | Phase 2 | Verified |
 | PWD-08 | P1: Validação, Redefinição e Sessões | Phase 2 | Verified |
 | PWD-09 | P1: Validação, Redefinição e Sessões | Phase 2 | Verified |
-| PWD-10 | P1: Validação, Redefinição e Sessões | Phase 2 | Implementing |
+| PWD-10 | P1: Validação, Redefinição e Sessões | Phase 2 | Verified |
 | PWD-11 | P1: Validação, Redefinição e Sessões | Phase 2 | Verified |
 | PWD-12 | P1: Validação, Redefinição e Sessões | Phase 3 | Pending |
 
