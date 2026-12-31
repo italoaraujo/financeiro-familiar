@@ -25,7 +25,7 @@ export interface ManualDirtyFields {
 
 export interface AutofillCurrentState {
   categoryId: string;
-  paymentMode: AutofillPaymentMode;
+  paymentMode: AutofillPaymentMode | '';
   accountId: string;
   destinationAccountId: string;
   creditCardId: string;
