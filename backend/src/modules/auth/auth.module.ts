@@ -7,6 +7,7 @@ import { JwtStrategy } from './jwt.strategy';
 import { TokenBlacklistService } from './token-blacklist.service';
 import { PasswordResetService } from './password-reset.service';
 import { UsersModule } from '../users/users.module';
+import { MailModule } from '../mail/mail.module';
 
 export function validateJwtSecret(secret?: string): string {
   const resolvedSecret = arguments.length > 0 ? secret : process.env.JWT_SECRET;
@@ -21,6 +22,7 @@ const jwtSecret = validateJwtSecret();
 @Module({
   imports: [
     forwardRef(() => UsersModule),
+    MailModule,
     PassportModule.register({ defaultStrategy: 'jwt' }),
     JwtModule.register({
       secret: jwtSecret,
