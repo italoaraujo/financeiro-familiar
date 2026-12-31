@@ -1,6 +1,6 @@
 {
   "name": "financial-api",
-  "version": "1.2.1",
+  "version": "1.3.0",
   "description": "Backend API para Sistema Financeiro Pessoal e Familiar",
   "author": "Antigravity & TLC",
   "private": true,
