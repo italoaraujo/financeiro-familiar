@@ -284,21 +284,21 @@
 
 ## Current Execution State
 
-- **Active Feature**: `mcp-remoto-streamable-http`
-- **Total Tasks**: 13
-- **Completed Tasks**: 13 / 13 (100%)
+- **Active Feature**: `autocomplete-campos`
+- **Total Tasks**: 6
+- **Completed Tasks**: 6 / 6 (100%)
 - **Status**: **COMPLETE**
-- **Build Status**: Backend `prisma validate` (offline com engines em cache), `npm run build` e suíte Jest aprovada (47 suites, 577/577 testes, +71 novos); Frontend `npm run lint` (0 erros) e `npm run build` Next.js 16.3.8 Turbopack limpos (15 páginas)
-- **Gates Verified**: `validate_spec.py --strict` (0 errors, 0 warnings), `validate_tasks.py` (0 errors), `validate_state.py` (0 errors), Independent Verifier PASS (9/9 mutants killed)
+- **Build Status**: Backend `npm test` (48 suites, 594/594 testes, +17 novos) e `npm run build` limpos; Frontend `npm run lint` (0 erros) e `npm run build` Next.js 16.3.8 Turbopack limpos (15 páginas)
+- **Gates Verified**: `validate_spec.py --strict` (0 errors, 0 warnings), `validate_tasks.py` (0 errors), `validate_state.py` (0 errors), Independent Verifier PASS (15/15 ACs, 3/3 mutants killed)
 
 ## Handoff
 
-- **Feature**: .specs/features/mcp-remoto-streamable-http
-- **Phase / Task**: Complete (T1–T13 + gap fix `d43e935` + Independent Verifier PASS)
-- **Completed**: Phase 0 (`038c0e0`), T1 (`b1b398c`), T2 (`749ecb7`), T3 (`903439b`), T4 (`a90db94`), T5 (`19998d7`), T6 (`b450ab0`), T7 (`ef5b2d1`), T8 (`98aab8b`), T9 (`1552d41`), T10 (`81bc99a`), T11 (`68f50e6`), T12 (`e05d409`), T13 (`0fc53ab`), Gap fix (`d43e935`), Independent Verifier (`validation.md`, PASS 9/9 killed)
+- **Feature**: .specs/features/autocomplete-campos
+- **Phase / Task**: Complete (Phase 0 + T1–T6 + Independent Verifier PASS)
+- **Completed**: Phase 0 (`c5cb969`), T1 (`ce808f5`), T2 (`e6654c1`), T3 (`8126f9c`), T4 (`5be5034`), T5 (`56ec13e`), T6 (`8a5dfeb`), Independent Verifier (`validation.md`, PASS 3/3 killed)
 - **In-progress**: None
-- **Next step**: Revisão do usuário, sincronização do schema no banco via `npx prisma db push` (ou restart do container `api`), teste manual com cliente MCP e autorização explícita para `git push`/merge
+- **Next step**: Teste manual pelo usuário no modal de Novo Lançamento (`/transactions`) e autorização explícita para `git push`/merge
 - **Blockers**: none
 - **Uncommitted files**: none
-- **Branch**: feature/mcp
+- **Branch**: feature/autocomplete-campos
 
