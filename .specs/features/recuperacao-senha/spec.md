@@ -151,13 +151,13 @@ Each requirement gets a unique ID for tracking across design, tasks, and validat
 | PWD-03 | P1: Solicitação de Recuperação de Senha | Phase 2 | Verified |
 | PWD-04 | P1: Solicitação de Recuperação de Senha | Phase 2 | Verified |
 | PWD-05 | P1: Solicitação de Recuperação de Senha | Phase 2 | Verified |
-| PWD-06 | P1: Solicitação de Recuperação de Senha | Phase 3 | Pending |
+| PWD-06 | P1: Solicitação de Recuperação de Senha | Phase 3 | Implementing |
 | PWD-07 | P1: Validação, Redefinição e Sessões | Phase 2 | Verified |
 | PWD-08 | P1: Validação, Redefinição e Sessões | Phase 2 | Verified |
 | PWD-09 | P1: Validação, Redefinição e Sessões | Phase 2 | Verified |
 | PWD-10 | P1: Validação, Redefinição e Sessões | Phase 2 | Verified |
 | PWD-11 | P1: Validação, Redefinição e Sessões | Phase 2 | Verified |
-| PWD-12 | P1: Validação, Redefinição e Sessões | Phase 3 | Pending |
+| PWD-12 | P1: Validação, Redefinição e Sessões | Phase 3 | Implementing |
 
 **ID format:** `[CATEGORY]-[NUMBER]` (`MAIL-01`..`MAIL-06`, `PWD-01`..`PWD-12`)
 

@@ -1,19 +1,34 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '../../context/AuthContext';
 import { getAuthStatus } from '../../lib/api';
-import { Lock, Mail, ArrowRight, AlertCircle } from 'lucide-react';
+import { Lock, Mail, ArrowRight, AlertCircle, CheckCircle2 } from 'lucide-react';
 import { APP_VERSION } from '../../lib/version';
+
+function PasswordResetBanner() {
+  const searchParams = useSearchParams();
+  if (searchParams.get('passwordReset') !== '1') {
+    return null;
+  }
+
+  return (
+    <div className="mb-5 sm:mb-6 p-3.5 sm:p-4 bg-emerald-500/10 border border-emerald-500/20 rounded-xl flex items-center gap-3 text-emerald-400 text-xs sm:text-sm">
+      <CheckCircle2 className="h-4 w-4 sm:h-5 sm:w-5 shrink-0" />
+      <span>Senha redefinida com sucesso! Faça login com sua nova senha.</span>
+    </div>
+  );
+}
 
 export default function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [passwordResetEnabled, setPasswordResetEnabled] = useState(false);
   const [registrationEnabled, setRegistrationEnabled] = useState<boolean>(() => {
     if (
       process.env.NEXT_PUBLIC_DISABLE_REGISTRATION === 'true' ||
@@ -35,13 +50,19 @@ export default function LoginPage() {
       if (cached !== null && isMounted) {
         setRegistrationEnabled(cached === 'true');
       }
+      const cachedReset = sessionStorage.getItem('passwordResetEnabled');
+      if (cachedReset !== null && isMounted) {
+        setPasswordResetEnabled(cachedReset === 'true');
+      }
     } catch (_) {}
 
     getAuthStatus().then((status) => {
       if (isMounted) {
         setRegistrationEnabled(status.registrationEnabled);
+        setPasswordResetEnabled(Boolean(status.passwordResetEnabled));
         try {
           sessionStorage.setItem('registrationEnabled', String(status.registrationEnabled));
+          sessionStorage.setItem('passwordResetEnabled', String(Boolean(status.passwordResetEnabled)));
         } catch (_) {}
       }
     });
@@ -88,6 +109,10 @@ export default function LoginPage() {
 
         {/* Card */}
         <div className="bg-slate-900/80 border border-slate-800 rounded-2xl p-5 sm:p-8 shadow-2xl backdrop-blur-xl">
+          <Suspense fallback={null}>
+            <PasswordResetBanner />
+          </Suspense>
+
           {error && (
             <div className="mb-5 sm:mb-6 p-3.5 sm:p-4 bg-rose-500/10 border border-rose-500/20 rounded-xl flex items-center gap-3 text-rose-400 text-xs sm:text-sm">
               <AlertCircle className="h-4 w-4 sm:h-5 sm:w-5 shrink-0" />
@@ -118,9 +143,19 @@ export default function LoginPage() {
             </div>
 
             <div>
-              <label htmlFor="login-password" className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
-                Senha
-              </label>
+              <div className="flex items-center justify-between gap-2 mb-1.5">
+                <label htmlFor="login-password" className="block text-xs font-semibold uppercase tracking-wider text-slate-400">
+                  Senha
+                </label>
+                {passwordResetEnabled && (
+                  <Link
+                    href="/forgot-password"
+                    className="text-xs font-medium text-emerald-400 hover:text-emerald-300 hover:underline transition-colors"
+                  >
+                    Esqueci minha senha
+                  </Link>
+                )}
+              </div>
               <div className="relative">
                 <Lock className="h-4 w-4 sm:h-5 sm:w-5 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input

@@ -335,11 +335,11 @@ T13
 
 **Done when**:
 
-- [ ] `AuthStatusResponse` inclui `passwordResetEnabled: boolean` (fallback `false`)
-- [ ] `apiRequest` não redireciona em `401` quando pathname inclui `/forgot-password` ou `/reset-password`
-- [ ] `/login` exibe link `"Esqueci minha senha"` apenas quando `passwordResetEnabled === true`
-- [ ] `/login?passwordReset=1` exibe banner verde de sucesso (envolvido em `<Suspense>` para Next 16)
-- [ ] Gate check passes: `cd frontend && npm run lint && npm run build`
+- [x] `AuthStatusResponse` inclui `passwordResetEnabled: boolean` (fallback `false`)
+- [x] `apiRequest` não redireciona em `401` quando pathname inclui `/forgot-password` ou `/reset-password`
+- [x] `/login` exibe link `"Esqueci minha senha"` apenas quando `passwordResetEnabled === true`
+- [x] `/login?passwordReset=1` exibe banner verde de sucesso (envolvido em `<Suspense>` para Next 16)
+- [x] Gate check passes: `cd frontend && npm run lint && npm run build`
 
 **Tests**: none
 **Gate**: build
