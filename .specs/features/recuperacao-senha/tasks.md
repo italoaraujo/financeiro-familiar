@@ -169,10 +169,10 @@ T13
 
 **Done when**:
 
-- [ ] `MailService` implementa matriz de resolução de drivers (`resend` / `console` / `disabled`) conforme `MAIL-01` e `MAIL-05`
-- [ ] `MailModule` marcado com `@Global()` exporta `MailService` e está registrado em `backend/src/app.module.ts`
-- [ ] `backend/test/unit/mail.service.spec.ts` cobre seleção de drivers, `isEnabled()`, `send()` desabilitado (`503`) e helpers
-- [ ] Gate check passes: `cd backend && npm test -- mail.service.spec.ts`
+- [x] `MailService` implementa matriz de resolução de drivers (`resend` / `console` / `disabled`) conforme `MAIL-01` e `MAIL-05`
+- [x] `MailModule` marcado com `@Global()` exporta `MailService` e está registrado em `backend/src/app.module.ts`
+- [x] `backend/test/unit/mail.service.spec.ts` cobre seleção de drivers, `isEnabled()`, `send()` desabilitado (`503`) e helpers
+- [x] Gate check passes: `cd backend && npm test -- mail.service.spec.ts`
 
 **Tests**: unit
 **Gate**: quick
