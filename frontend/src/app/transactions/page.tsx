@@ -1134,7 +1134,7 @@ function TransactionsContent() {
 
         {/* Create Transaction Modal */}
         <Modal isOpen={isModalOpen} onClose={closeCreateModal}>
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto p-4 sm:p-6 shadow-2xl relative my-auto">
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl w-[min(42rem,calc(100vw-2rem))] max-h-[90vh] overflow-y-auto p-4 sm:p-6 shadow-2xl relative m-auto">
               <button
                 onClick={closeCreateModal}
                 className="absolute right-3.5 top-3.5 text-slate-400 hover:text-white p-1.5 rounded-lg hover:bg-slate-800 transition-colors"
@@ -1568,7 +1568,7 @@ function TransactionsContent() {
               canEditSplit && editSplitValue.mode === 'SPLIT' && !isEditSplitValid;
 
             return (
-              <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto p-4 sm:p-6 shadow-2xl relative my-auto">
+              <div className="bg-slate-900 border border-slate-800 rounded-2xl w-[min(42rem,calc(100vw-2rem))] max-h-[90vh] overflow-y-auto p-4 sm:p-6 shadow-2xl relative m-auto">
                 <button
                   type="button"
                   onClick={closeEditModal}
