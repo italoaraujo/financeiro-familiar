@@ -3,6 +3,7 @@ import { plainToInstance } from 'class-transformer';
 import { BadRequestException, ValidationPipe } from '@nestjs/common';
 import { CreateTransactionDto } from '../../src/modules/transactions/dto/create-transaction.dto';
 import { UpdateTransactionDto } from '../../src/modules/transactions/dto/update-transaction.dto';
+import { GetLastByDescriptionDto } from '../../src/modules/transactions/dto/get-last-by-description.dto';
 import { CreateAccountDto } from '../../src/modules/accounts/dto/create-account.dto';
 import { CreateCreditCardDto } from '../../src/modules/credit-cards/dto/create-credit-card.dto';
 import { CreateCategoryDto } from '../../src/modules/categories/dto/create-category.dto';
@@ -290,6 +291,80 @@ describe('CreateTransactionDto Split Validation', () => {
           ],
         },
         { type: 'body', metatype: CreateTransactionDto },
+      ),
+    ).rejects.toThrow(BadRequestException);
+  });
+});
+
+describe('GetLastByDescriptionDto Validation (AFILL-01)', () => {
+  const pipe = new ValidationPipe({
+    whitelist: true,
+    transform: true,
+    forbidNonWhitelisted: true,
+  });
+
+  it('should accept valid type, description and optional familyId UUID v4', async () => {
+    const result = await pipe.transform(
+      {
+        type: TransactionType.EXPENSE,
+        description: 'Supermercado',
+        familyId: '11111111-1111-4111-8111-111111111111',
+      },
+      { type: 'query', metatype: GetLastByDescriptionDto },
+    );
+
+    expect(result).toBeInstanceOf(GetLastByDescriptionDto);
+    expect(result.type).toBe(TransactionType.EXPENSE);
+    expect(result.description).toBe('Supermercado');
+    expect(result.familyId).toBe('11111111-1111-4111-8111-111111111111');
+  });
+
+  it('should reject empty description or description exceeding 255 characters', async () => {
+    const emptyDto = plainToInstance(GetLastByDescriptionDto, {
+      type: TransactionType.EXPENSE,
+      description: '',
+    });
+    const emptyErrors = await validate(emptyDto);
+    const emptyErr = emptyErrors.find((e) => e.property === 'description');
+    expect(emptyErr).toBeDefined();
+    expect(emptyErr?.constraints?.isNotEmpty).toBe('Descrição é obrigatória');
+
+    const longDto = plainToInstance(GetLastByDescriptionDto, {
+      type: TransactionType.INCOME,
+      description: 'A'.repeat(256),
+    });
+    const longErrors = await validate(longDto);
+    const longErr = longErrors.find((e) => e.property === 'description');
+    expect(longErr).toBeDefined();
+    expect(longErr?.constraints?.maxLength).toBe('Descrição não pode exceder 255 caracteres');
+  });
+
+  it('should reject invalid transaction type and non-UUID familyId', async () => {
+    const invalidTypeDto = plainToInstance(GetLastByDescriptionDto, {
+      type: 'INVALID_TYPE',
+      description: 'Aluguel',
+    });
+    const typeErrors = await validate(invalidTypeDto);
+    expect(typeErrors.find((e) => e.property === 'type')).toBeDefined();
+
+    const invalidFamilyDto = plainToInstance(GetLastByDescriptionDto, {
+      type: TransactionType.TRANSFER,
+      description: 'Reserva',
+      familyId: 'not-a-uuid',
+    });
+    const familyErrors = await validate(invalidFamilyDto);
+    expect(familyErrors.find((e) => e.property === 'familyId')).toBeDefined();
+  });
+
+  it('should reject non-whitelisted extra query parameters with BadRequestException', async () => {
+    await expect(
+      pipe.transform(
+        {
+          type: TransactionType.EXPENSE,
+          description: 'Mercado',
+          extraField: 'unexpected',
+        },
+        { type: 'query', metatype: GetLastByDescriptionDto },
       ),
     ).rejects.toThrow(BadRequestException);
   });

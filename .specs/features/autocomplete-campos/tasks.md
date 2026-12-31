@@ -85,10 +85,10 @@ T6
 
 **Done when**:
 
-- [ ] `GetLastByDescriptionDto` criado com decorators `class-validator` e `@ApiProperty`/`@ApiPropertyOptional`
-- [ ] Testes unitários adicionados em `backend/test/unit/dto-maxlength-validation.spec.ts` cobrindo payload válido, descrição vazia, descrição > 255 chars, `type` inválido, `familyId` inválido e rejeição de campos extras (`forbidNonWhitelisted`)
-- [ ] Gate check passes: `cd backend && npm test -- test/unit/dto-maxlength-validation.spec.ts`
-- [ ] Test count: todos os testes existentes + ≥4 novos testes de `GetLastByDescriptionDto` passam (sem deleções)
+- [x] `GetLastByDescriptionDto` criado com decorators `class-validator` e `@ApiProperty`/`@ApiPropertyOptional`
+- [x] Testes unitários adicionados em `backend/test/unit/dto-maxlength-validation.spec.ts` cobrindo payload válido, descrição vazia, descrição > 255 chars, `type` inválido, `familyId` inválido e rejeição de campos extras (`forbidNonWhitelisted`)
+- [x] Gate check passes: `cd backend && npm test -- test/unit/dto-maxlength-validation.spec.ts`
+- [x] Test count: todos os testes existentes + ≥4 novos testes de `GetLastByDescriptionDto` passam (sem deleções)
 
 **Tests**: unit
 **Gate**: quick
