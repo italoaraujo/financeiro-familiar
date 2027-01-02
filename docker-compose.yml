@@ -52,6 +52,12 @@ services:
       JWT_EXPIRATION: ${JWT_EXPIRATION:-1d}
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:3000,http://localhost:3001}
       DISABLE_REGISTRATION: ${DISABLE_REGISTRATION:-false}
+      MCP_ENABLED: ${MCP_ENABLED:-true}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      MAIL_FROM: ${MAIL_FROM:-Financeiro Familiar <nao-responda@mail.italoaraujo.dev>}
+      MAIL_DRIVER: ${MAIL_DRIVER:-auto}
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:3000}
+      RESEND_WEBHOOK_SECRET: ${RESEND_WEBHOOK_SECRET:-}
     ports:
       - "${HOST_BIND_IP:-127.0.0.1}:${API_PORT:-${PORT:-3001}}:3001"
     healthcheck:

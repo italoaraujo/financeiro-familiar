@@ -33,4 +33,27 @@ describe('Throttler Rate Limiting Security (SEC-HIGH-03)', () => {
     expect(loginLimit).toBe(5);
     expect(loginTtl).toBe(60000);
   });
+
+  it('should configure strict rate limits on password reset endpoints (PWD-05)', () => {
+    expect(
+      Reflect.getMetadata('THROTTLER:LIMITdefault', AuthController.prototype.forgotPassword),
+    ).toBe(5);
+    expect(
+      Reflect.getMetadata('THROTTLER:TTLdefault', AuthController.prototype.forgotPassword),
+    ).toBe(60000);
+
+    expect(
+      Reflect.getMetadata('THROTTLER:LIMITdefault', AuthController.prototype.validateResetToken),
+    ).toBe(10);
+    expect(
+      Reflect.getMetadata('THROTTLER:TTLdefault', AuthController.prototype.validateResetToken),
+    ).toBe(60000);
+
+    expect(
+      Reflect.getMetadata('THROTTLER:LIMITdefault', AuthController.prototype.resetPassword),
+    ).toBe(5);
+    expect(
+      Reflect.getMetadata('THROTTLER:TTLdefault', AuthController.prototype.resetPassword),
+    ).toBe(60000);
+  });
 });

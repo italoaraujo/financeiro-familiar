@@ -53,7 +53,7 @@ export class AuthService {
       privacyAcceptedAt: new Date(),
     });
 
-    const token = this.generateToken(user.id, user.email);
+    const token = this.generateToken(user.id, user.email, user.tokenVersion ?? 0);
 
     return {
       user: {
@@ -78,7 +78,7 @@ export class AuthService {
       throw new UnauthorizedException('E-mail ou senha incorretos');
     }
 
-    const token = this.generateToken(user.id, user.email);
+    const token = this.generateToken(user.id, user.email, user.tokenVersion ?? 0);
 
     return {
       user: {
@@ -92,10 +92,11 @@ export class AuthService {
     };
   }
 
-  private generateToken(userId: string, email: string): string {
+  private generateToken(userId: string, email: string, tokenVersion = 0): string {
     return this.jwtService.sign({
       sub: userId,
       email,
+      tokenVersion,
     });
   }
 }

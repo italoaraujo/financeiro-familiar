@@ -1,12 +1,38 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Post, Req, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Optional,
+  Post,
+  Req,
+  ServiceUnavailableException,
+  UseGuards,
+} from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { AuthService } from './auth.service';
 import { TokenBlacklistService } from './token-blacklist.service';
+import { PasswordResetService } from './password-reset.service';
 import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
+import { ForgotPasswordDto } from './dto/forgot-password.dto';
+import { ValidateResetTokenDto } from './dto/validate-reset-token.dto';
+import { ResetPasswordDto } from './dto/reset-password.dto';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { GetUser } from '../../common/decorators/get-user.decorator';
+
+function extractClientIp(req: any): string | null {
+  const forwarded = req?.headers?.['x-forwarded-for'];
+  if (typeof forwarded === 'string' && forwarded.trim()) {
+    return forwarded.split(',')[0].trim();
+  }
+  if (Array.isArray(forwarded) && forwarded.length > 0 && typeof forwarded[0] === 'string') {
+    return forwarded[0].trim();
+  }
+  return typeof req?.ip === 'string' ? req.ip : null;
+}
 
 @ApiTags('Auth')
 @Controller('auth')
@@ -14,6 +40,7 @@ export class AuthController {
   constructor(
     private readonly authService: AuthService,
     private readonly blacklistService: TokenBlacklistService,
+    @Optional() private readonly passwordResetService?: PasswordResetService,
   ) {}
 
   @Get('status')
@@ -22,6 +49,7 @@ export class AuthController {
   async getStatus() {
     return {
       registrationEnabled: this.authService.isRegistrationEnabled(),
+      passwordResetEnabled: this.passwordResetService?.isEnabled() ?? false,
     };
   }
 
@@ -51,6 +79,52 @@ export class AuthController {
   @ApiResponse({ status: 429, description: 'Limite de requisições excedido' })
   async login(@Body() dto: LoginDto) {
     return this.authService.login(dto);
+  }
+
+  @Post('forgot-password')
+  @Throttle({ default: { limit: 5, ttl: 60000 } })
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Solicitar link de recuperação de senha por e-mail' })
+  @ApiResponse({ status: 200, description: 'Mensagem neutra de confirmação' })
+  @ApiResponse({ status: 429, description: 'Limite de requisições excedido' })
+  @ApiResponse({ status: 503, description: 'Recuperação de senha desabilitada' })
+  async forgotPassword(@Body() dto: ForgotPasswordDto, @Req() req: any) {
+    return this.getPasswordResetServiceOrThrow().requestPasswordReset(
+      dto.email,
+      extractClientIp(req),
+    );
+  }
+
+  @Post('reset-password/validate')
+  @Throttle({ default: { limit: 10, ttl: 60000 } })
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Validar token de recuperação de senha' })
+  @ApiResponse({ status: 200, description: 'Resultado booleano de validade do token' })
+  @ApiResponse({ status: 429, description: 'Limite de requisições excedido' })
+  @ApiResponse({ status: 503, description: 'Recuperação de senha desabilitada' })
+  async validateResetToken(@Body() dto: ValidateResetTokenDto) {
+    return this.getPasswordResetServiceOrThrow().validateResetToken(dto.token);
+  }
+
+  @Post('reset-password')
+  @Throttle({ default: { limit: 5, ttl: 60000 } })
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Redefinir senha utilizando token de uso único' })
+  @ApiResponse({ status: 200, description: 'Senha redefinida com sucesso' })
+  @ApiResponse({ status: 400, description: 'Token inválido/expirado ou senha inválida' })
+  @ApiResponse({ status: 429, description: 'Limite de requisições excedido' })
+  @ApiResponse({ status: 503, description: 'Recuperação de senha desabilitada' })
+  async resetPassword(@Body() dto: ResetPasswordDto) {
+    return this.getPasswordResetServiceOrThrow().resetPassword(dto.token, dto.newPassword);
+  }
+
+  private getPasswordResetServiceOrThrow(): PasswordResetService {
+    if (!this.passwordResetService) {
+      throw new ServiceUnavailableException(
+        'A recuperação de senha não está disponível nesta instância.',
+      );
+    }
+    return this.passwordResetService;
   }
 
   @Get('me')

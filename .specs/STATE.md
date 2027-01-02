@@ -274,23 +274,39 @@
 - **Date**: 2026-12-04
 - **Status**: active
 
+### AD-035
+- **Decision**: Integrar o servidor MCP Remoto diretamente ao backend NestJS (`McpModule` em `/mcp`) usando transporte Streamable HTTP em modo stateless (`StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true })`, `McpServer` novo por requisição, `GET`/`DELETE` retornando `405 Allow: POST`), autenticação via Personal Access Tokens (`McpApiKey`, formato `fm_<64 hex>`, persistindo apenas SHA-256 `tokenHash` e `tokenPrefix`), permissões `READ`/`READ_WRITE`, escopo `ALL`/`PERSONAL`/`FAMILY`, proteção DNS rebinding por validação de `Origin` quando presente, feature flag `MCP_ENABLED=true` por padrão, auditoria no nível MCP (`McpAuditService` + bypass seletivo de `/mcp` no `AuditLogInterceptor`) e gestão self-service em `/account`.
+- **Reason**: Permite integração segura de clientes MCP remotos (Antigravity, Claude Code, Cursor, VS Code, scripts) reutilizando integralmente Services, transações ACID, RBAC (`VIEWER`), soft delete e conformidade LGPD sem introduzir novo serviço ou estado compartilhado entre requisições.
+- **Trade-off**: Clientes web que exigem OAuth 2.1 + DCR (ex.: conectores nativos Claude.ai/ChatGPT) não são atendidos diretamente por PATs e ficam registrados para evolução futura.
+- **Scope**: `backend/prisma/schema.prisma`, `backend/src/modules/mcp/`, `backend/src/common/utils/mcp.util.ts`, `backend/src/common/interceptors/audit-log.interceptor.ts`, `backend/src/modules/users/users.service.ts`, `frontend/src/components/account/McpTokensSection.tsx`, `frontend/src/app/account/page.tsx`, `.env.example`, `docker-compose.yml`, `README.md`, `docs/SECURITY_SECRETS_GUIDE.md`.
+- **Date**: 2026-12-26
+- **Status**: active
+
+### AD-036
+- **Decision**: Introduzir um `MailModule` global e reutilizável baseado no SDK oficial do Resend (`ResendMailProvider`) com driver `ConsoleMailProvider` restrito a `APP_ENV=development` e degradação para `disabled` (`HTTP 503`) nos demais casos. Todo envio usa `idempotencyKey`, backoff exponencial em até 3 tentativas apenas para erro de rede, `5xx` e `429` (respeitando `retry-after`), sem retry em outros `4xx`, escape HTML compartilhado (`renderBaseEmailLayout` + texto puro) e mascaramento de destinatário via `maskEmail`. Implementar recuperação de senha via links únicos de 256 bits armazenados apenas como hash SHA-256 em `PasswordResetToken` (TTL 30 min, cooldown 60s, consumo atômico via `updateMany` em `$transaction`), validação por `POST /auth/reset-password/validate`, redação de `resettoken` em `AuditLog`, limpeza de `?token=` via `window.history.replaceState` e invalidação imediata de sessões JWT antigas via `User.tokenVersion` (sem revogar `McpApiKey`).
+- **Reason**: Viabiliza recuperação de senha segura com conformidade LGPD e estabelece infraestrutura de e-mail desacoplada para futuras funcionalidades do sistema, sem exigir tabela dedicada `email_logs` ou fila Redis/BullMQ.
+- **Trade-off**: O envio síncrono com retry limitado atende ao porte atual da instância; funcionalidades futuras de alto volume exigirão fila assíncrona.
+- **Scope**: `backend/src/modules/mail/`, `backend/prisma/schema.prisma`, `backend/prisma/lgpd-purge.ts`, `backend/src/modules/auth/`, `backend/src/modules/users/users.service.ts`, `backend/src/common/utils/sanitizer.util.ts`, `frontend/src/lib/api.ts`, `frontend/src/app/login/page.tsx`, `frontend/src/app/forgot-password/page.tsx`, `frontend/src/app/reset-password/page.tsx`, `.env.example`, `docker-compose.yml`, `docs/SECURITY_SECRETS_GUIDE.md`.
+- **Date**: 2026-12-31
+- **Status**: active
+
 ## Current Execution State
 
-- **Active Feature**: `adequacao-lgpd`
-- **Total Tasks**: 14
-- **Completed Tasks**: 14 / 14 (100%)
-- **Status**: **COMPLETE**
-- **Build Status**: Backend `prisma validate` e `npm run build` limpos; suíte Jest aprovada (38 suites, 506/506 testes, +59 novos); Frontend `npm run lint` (0 erros) e `npm run build` Next.js 16.3.8 Turbopack limpos (15 páginas)
-- **Gates Verified**: `validate_spec.py --strict` (0 errors, 0 warnings), `validate_tasks.py` (0 errors), `validate_state.py` (0 errors), Discrimination Sensor (6/6 killed)
+- **Active Feature**: `recuperacao-senha`
+- **Total Tasks**: 13
+- **Completed Tasks**: 13 / 13 (100%)
+- **Status**: **IMPLEMENTED (Pending Independent Verifier)**
+- **Build Status**: Backend `prisma validate` (engines em cache `debian-openssl-3.0.x`), `npm run build` e suíte Jest aprovada (52 suites, 627/627 testes); Frontend `npm run lint` (0 erros, 30 warnings legados) e `npm run build` Next.js 16.3.8 Turbopack limpos (17 páginas)
+- **Gates Verified**: `T1`–`T13` concluídas com gates individuais e finais verdes; próximo passo é o Independent Verifier (`validation.md`). Feature `autocomplete-campos` (6/6, Independent Verifier PASS) já mesclada em `develop`.
 
 ## Handoff
 
-- **Feature**: .specs/features/adequacao-lgpd
-- **Phase / Task**: Phase 5 / T14 (All 14 tasks complete & Independent Verifier PASS)
-- **Completed**: T1 (`f0397e9`), T2 (`ae2c4be`), T3 (`b607aa7`), T4 (`f787aaa`), T5 (`88d16d2`), T6 (`d960bbd`), T7 (`bd54169`), T8 (`eac6d1b`), T9 (`1ecb35a`), T10 (`058fc6b`), T11 (`962c215`), T12 (`2785aa6`), T13 (`3989238`), T14 (`2ee2dfe`), Independent Verifier (`validation.md`, PASS 6/6 killed)
+- **Feature**: .specs/features/recuperacao-senha
+- **Phase / Task**: T1–T13 complete (awaiting Independent Verifier)
+- **Completed**: Spec (`5adb7d2`), T1 (`eca7a5f`), T2 (`bfc2832`), T3 (`4dc8026`), T4 (`c7b4579`), T5 (`62a0f06`), T6 (`6ff5a7a`), T7 (`f4b433b`), T8 (`a661e50`), fix (`9cacd1d`), T9 (`4be11bc`), T10 (`a257109`), T11 (`cf324d4`), T12 (`6999b17`), T13 (current commit)
 - **In-progress**: None
-- **Next step**: Revisão do usuário, sincronização do schema no banco via `prisma db push` (ou restart do container `api`), e push/merge conforme autorizado
+- **Next step**: Executar Independent Verifier (`validation.md`) para validar ACs e sensor de discriminação; depois sincronizar schema (`prisma db push`) e aguardar autorização explícita para `git push`/merge
 - **Blockers**: none
 - **Uncommitted files**: none
-- **Branch**: feature/lgpd
+- **Branch**: develop
 

@@ -98,6 +98,13 @@ describe('UsersService (LGPD Rights)', () => {
       userFavoriteCreditCard: {
         deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
       },
+      mcpApiKey: {
+        findMany: jest.fn().mockResolvedValue([]),
+        deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
+      },
+      passwordResetToken: {
+        deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
+      },
       auditLog: {
         findMany: jest.fn().mockResolvedValue([]),
         updateMany: jest.fn().mockResolvedValue({ count: 2 }),
@@ -219,7 +226,10 @@ describe('UsersService (LGPD Rights)', () => {
 
       expect(prisma.user.update).toHaveBeenCalledWith({
         where: { id: 'user-1' },
-        data: { passwordHash: expect.any(String) },
+        data: {
+          passwordHash: expect.any(String),
+          tokenVersion: { increment: 1 },
+        },
       });
     });
 
@@ -261,6 +271,20 @@ describe('UsersService (LGPD Rights)', () => {
         .mockResolvedValueOnce([{ id: 'tx-personal', description: 'Mercado' }])
         .mockResolvedValueOnce([{ id: 'tx-shared', description: 'Aluguel' }]);
       prisma.auditLog.findMany.mockResolvedValue([{ id: 'log-1', action: 'CREATE' }]);
+      prisma.mcpApiKey.findMany.mockResolvedValue([
+        {
+          id: 'key-1',
+          name: 'Cursor Local',
+          tokenPrefix: 'fm_12345678',
+          permission: 'READ',
+          scopeMode: 'ALL',
+          familyId: null,
+          lastUsedAt: null,
+          expiresAt: null,
+          revokedAt: null,
+          createdAt: new Date('2026-12-01T10:00:00.000Z'),
+        },
+      ]);
 
       const bundle = await service.exportUserData('user-1');
 
@@ -269,6 +293,14 @@ describe('UsersService (LGPD Rights)', () => {
       expect((bundle.profile as any).passwordHash).toBeUndefined();
       expect(bundle.personalData.accounts).toEqual([{ id: 'acc-1', name: 'Nubank' }]);
       expect(bundle.personalData.transactions).toEqual([{ id: 'tx-personal', description: 'Mercado' }]);
+      expect(bundle.personalData.mcpApiKeys).toHaveLength(1);
+      expect((bundle.personalData.mcpApiKeys[0] as any).tokenHash).toBeUndefined();
+      expect(prisma.mcpApiKey.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { userId: 'user-1' },
+          select: expect.not.objectContaining({ tokenHash: true }),
+        }),
+      );
       expect(bundle.sharedFamilyContributions).toEqual([{ id: 'tx-shared', description: 'Aluguel' }]);
       expect(bundle.auditLogs).toEqual([{ id: 'log-1', action: 'CREATE' }]);
 
@@ -332,6 +364,12 @@ describe('UsersService (LGPD Rights)', () => {
       });
       expect(prisma.transaction.deleteMany).toHaveBeenCalledWith({
         where: { userId: 'user-1', familyId: null },
+      });
+      expect(prisma.mcpApiKey.deleteMany).toHaveBeenCalledWith({
+        where: { userId: 'user-1' },
+      });
+      expect(prisma.passwordResetToken.deleteMany).toHaveBeenCalledWith({
+        where: { userId: 'user-1' },
       });
       expect(prisma.transaction.updateMany).toHaveBeenCalledWith({
         where: { userId: 'user-1', familyId: { not: null }, isPrivate: true },

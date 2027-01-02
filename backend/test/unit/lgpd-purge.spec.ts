@@ -12,6 +12,9 @@ describe('runLgpdPurge', () => {
       revokedToken: {
         deleteMany: jest.fn().mockResolvedValue({ count: 2 }),
       },
+      passwordResetToken: {
+        deleteMany: jest.fn().mockResolvedValue({ count: 3 }),
+      },
       transaction: {
         deleteMany: jest.fn().mockResolvedValue({ count: 4 }),
       },
@@ -53,6 +56,7 @@ describe('runLgpdPurge', () => {
     expect(summary).toEqual({
       auditLogsAnonymized: 5,
       revokedTokensDeleted: 2,
+      passwordResetTokensDeleted: 3,
       purgedSoftDeletes: {
         transactions: 4,
         goals: 1,
@@ -86,6 +90,12 @@ describe('runLgpdPurge', () => {
 
     expect(mockPrisma.revokedToken.deleteMany).toHaveBeenCalledWith({
       where: { expiresAt: { lt: now } },
+    });
+
+    expect(mockPrisma.passwordResetToken.deleteMany).toHaveBeenCalledWith({
+      where: {
+        OR: [{ expiresAt: { lt: now } }, { usedAt: { not: null } }],
+      },
     });
 
     const expectedSoftDeleteCutoff = new Date(now.getTime() - 90 * 86400000);

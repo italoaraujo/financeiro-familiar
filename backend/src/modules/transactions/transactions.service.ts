@@ -12,6 +12,7 @@ import { UpdateTransactionDto } from './dto/update-transaction.dto';
 import { TransferDto } from './dto/transfer.dto';
 import { FilterTransactionDto } from './dto/filter-transaction.dto';
 import { GetDescriptionsDto } from './dto/get-descriptions.dto';
+import { GetLastByDescriptionDto } from './dto/get-last-by-description.dto';
 import {
   GoalMovementType,
   GoalStatus,
@@ -31,6 +32,18 @@ import {
 } from './utils/split-calculator.util';
 
 process.env.TZ = process.env.TZ || 'America/Sao_Paulo';
+
+export interface LastTransactionSuggestionResponse {
+  found: boolean;
+  description?: string;
+  type?: TransactionType;
+  categoryId: string | null;
+  paymentMode: 'ACCOUNT' | 'CARD' | null;
+  accountId: string | null;
+  destinationAccountId: string | null;
+  creditCardId: string | null;
+  tags: string[];
+}
 
 @Injectable()
 export class TransactionsService {
@@ -962,6 +975,163 @@ export class TransactionsService {
     });
 
     return grouped.map((item: any) => item.description);
+  }
+
+  async getLastByDescription(
+    userId: string,
+    dto: GetLastByDescriptionDto,
+  ): Promise<LastTransactionSuggestionResponse> {
+    if (dto.familyId) {
+      await this.verifyFamilyAccess(userId, dto.familyId, false);
+    }
+
+    const emptyResponse: LastTransactionSuggestionResponse = {
+      found: false,
+      categoryId: null,
+      paymentMode: null,
+      accountId: null,
+      destinationAccountId: null,
+      creditCardId: null,
+      tags: [],
+    };
+
+    if (!dto.description || !dto.description.trim()) {
+      return emptyResponse;
+    }
+
+    const tx = await this.prisma.transaction.findFirst({
+      where: {
+        type: dto.type,
+        deletedAt: null,
+        description: dto.description,
+        ...(dto.familyId ? { familyId: dto.familyId } : { userId, familyId: null }),
+        OR: [{ isPrivate: false }, { userId }],
+      },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      include: {
+        category: {
+          select: { id: true, deletedAt: true },
+        },
+        account: {
+          select: { id: true, isArchived: true, deletedAt: true },
+        },
+        destinationAccount: {
+          select: { id: true, isArchived: true, deletedAt: true },
+        },
+        creditCard: {
+          select: { id: true, isActive: true, deletedAt: true },
+        },
+        tags: {
+          include: {
+            tag: {
+              select: { name: true, deletedAt: true },
+            },
+          },
+        },
+      },
+    });
+
+    if (!tx) {
+      return emptyResponse;
+    }
+
+    const activeCategoryId =
+      tx.type !== TransactionType.TRANSFER && tx.category && !tx.category.deletedAt
+        ? tx.category.id
+        : null;
+
+    const activeAccountId =
+      tx.account && !tx.account.isArchived && !tx.account.deletedAt
+        ? tx.account.id
+        : null;
+
+    const activeDestinationAccountId =
+      tx.destinationAccount &&
+      !tx.destinationAccount.isArchived &&
+      !tx.destinationAccount.deletedAt
+        ? tx.destinationAccount.id
+        : null;
+
+    const activeCreditCardId =
+      tx.creditCard && tx.creditCard.isActive && !tx.creditCard.deletedAt
+        ? tx.creditCard.id
+        : null;
+
+    const activeTags: string[] = [];
+    if (tx.type !== TransactionType.TRANSFER && Array.isArray(tx.tags)) {
+      const seen = new Set<string>();
+      for (const item of tx.tags as any[]) {
+        const tagObj = item?.tag;
+        if (
+          tagObj &&
+          !tagObj.deletedAt &&
+          typeof tagObj.name === 'string' &&
+          tagObj.name.trim()
+        ) {
+          const key = tagObj.name.toLowerCase();
+          if (!seen.has(key)) {
+            seen.add(key);
+            activeTags.push(tagObj.name);
+          }
+        }
+      }
+    }
+
+    if (tx.type === TransactionType.TRANSFER) {
+      return {
+        found: true,
+        description: tx.description,
+        type: tx.type,
+        categoryId: null,
+        paymentMode: null,
+        accountId: activeAccountId,
+        destinationAccountId: activeDestinationAccountId,
+        creditCardId: null,
+        tags: [],
+      };
+    }
+
+    if (tx.type === TransactionType.INCOME) {
+      return {
+        found: true,
+        description: tx.description,
+        type: tx.type,
+        categoryId: activeCategoryId,
+        paymentMode: activeAccountId ? 'ACCOUNT' : null,
+        accountId: activeAccountId,
+        destinationAccountId: null,
+        creditCardId: null,
+        tags: activeTags,
+      };
+    }
+
+    let paymentMode: 'ACCOUNT' | 'CARD' | null = null;
+    let accountId: string | null = null;
+    let creditCardId: string | null = null;
+
+    if (tx.creditCardId) {
+      if (activeCreditCardId) {
+        paymentMode = 'CARD';
+        creditCardId = activeCreditCardId;
+      }
+    } else if (tx.accountId) {
+      if (activeAccountId) {
+        paymentMode = 'ACCOUNT';
+        accountId = activeAccountId;
+      }
+    }
+
+    return {
+      found: true,
+      description: tx.description,
+      type: tx.type,
+      categoryId: activeCategoryId,
+      paymentMode,
+      accountId,
+      destinationAccountId: null,
+      creditCardId,
+      tags: activeTags,
+    };
   }
 
   private normalizeSplits(splits: any[] | undefined): any[] {

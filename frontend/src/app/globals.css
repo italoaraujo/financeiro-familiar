@@ -28,28 +28,44 @@ body {
   width: 100%;
 }
 
-/* Custom sleek scrollbar for horizontal responsive containers */
-.overflow-x-auto::-webkit-scrollbar,
-.overflow-y-auto::-webkit-scrollbar {
-  height: 6px;
-  width: 6px;
+/* Custom sleek scrollbar for horizontal and vertical responsive containers */
+.overflow-x-auto,
+.overflow-y-auto {
+  --scrollbar-thumb: rgba(51, 65, 85, 0.8);
+  --scrollbar-track: rgba(15, 23, 42, 0.6);
+
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+  scrollbar-width: thin;
 }
 
-.overflow-x-auto::-webkit-scrollbar-track,
-.overflow-y-auto::-webkit-scrollbar-track {
-  background: rgba(15, 23, 42, 0.6);
-  border-radius: 9999px;
-}
+@supports not (scrollbar-color: auto) {
+  .overflow-x-auto,
+  .overflow-y-auto {
+    scrollbar-width: auto;
+  }
 
-.overflow-x-auto::-webkit-scrollbar-thumb,
-.overflow-y-auto::-webkit-scrollbar-thumb {
-  background: rgba(51, 65, 85, 0.8);
-  border-radius: 9999px;
-}
+  .overflow-x-auto::-webkit-scrollbar,
+  .overflow-y-auto::-webkit-scrollbar {
+    height: 6px;
+    width: 6px;
+  }
 
-.overflow-x-auto::-webkit-scrollbar-thumb:hover,
-.overflow-y-auto::-webkit-scrollbar-thumb:hover {
-  background: rgba(16, 185, 129, 0.6);
+  .overflow-x-auto::-webkit-scrollbar-track,
+  .overflow-y-auto::-webkit-scrollbar-track {
+    background: var(--scrollbar-track);
+    border-radius: 9999px;
+  }
+
+  .overflow-x-auto::-webkit-scrollbar-thumb,
+  .overflow-y-auto::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb);
+    border-radius: 9999px;
+  }
+
+  .overflow-x-auto::-webkit-scrollbar-thumb:hover,
+  .overflow-y-auto::-webkit-scrollbar-thumb:hover {
+    background: rgba(16, 185, 129, 0.6);
+  }
 }
 
 /* Previne zoom automático indesejado no iOS Safari ao focar campos */
@@ -107,5 +123,50 @@ input[type="time"]::-webkit-calendar-picker-indicator:hover,
 input[type="month"]::-webkit-calendar-picker-indicator:hover,
 input[type="datetime-local"]::-webkit-calendar-picker-indicator:hover {
   opacity: 1;
+}
+
+/* Contenção de scroll para modais nativos (<dialog>) */
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+/* Destaque sutil em campos preenchidos automaticamente via autocomplete */
+@keyframes autofill-field-flash {
+  0% {
+    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0);
+    border-color: rgb(51, 65, 85);
+  }
+  20% {
+    box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.45);
+    border-color: rgb(52, 211, 153);
+  }
+  50% {
+    box-shadow: 0 0 0 1px rgba(16, 185, 129, 0.15);
+    border-color: rgba(16, 185, 129, 0.5);
+  }
+  75% {
+    box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.35);
+    border-color: rgb(52, 211, 153);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0);
+    border-color: rgb(51, 65, 85);
+  }
+}
+
+.autofill-flash {
+  animation: autofill-field-flash 1.1s ease-out 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .autofill-flash {
+    animation: none;
+    border-color: rgb(52, 211, 153);
+  }
 }
 

@@ -150,7 +150,10 @@ export class UsersService {
     const newHash = await bcrypt.hash(dto.newPassword, 10);
     await this.prisma.user.update({
       where: { id: userId },
-      data: { passwordHash: newHash },
+      data: {
+        passwordHash: newHash,
+        tokenVersion: { increment: 1 },
+      },
     });
   }
 
@@ -168,6 +171,7 @@ export class UsersService {
       personalBudgets,
       personalGoals,
       personalTags,
+      mcpApiKeys,
       sharedFamilyContributions,
       auditLogs,
     ] = await Promise.all([
@@ -194,6 +198,22 @@ export class UsersService {
         include: { deposits: true },
       }),
       this.prisma.tag.findMany({ where: { userId, familyId: null } }),
+      this.prisma.mcpApiKey.findMany({
+        where: { userId },
+        select: {
+          id: true,
+          name: true,
+          tokenPrefix: true,
+          permission: true,
+          scopeMode: true,
+          familyId: true,
+          lastUsedAt: true,
+          expiresAt: true,
+          revokedAt: true,
+          createdAt: true,
+        },
+        orderBy: { createdAt: 'desc' },
+      }),
       this.prisma.transaction.findMany({
         where: { userId, familyId: { not: null } },
         include: { tags: { include: { tag: true } } },
@@ -222,6 +242,7 @@ export class UsersService {
         budgets: personalBudgets,
         goals: personalGoals,
         tags: personalTags,
+        mcpApiKeys,
       },
       sharedFamilyContributions,
       auditLogs,
@@ -322,6 +343,8 @@ export class UsersService {
 
       await tx.userFavoriteAccount.deleteMany({ where: { userId } });
       await tx.userFavoriteCreditCard.deleteMany({ where: { userId } });
+      await tx.mcpApiKey.deleteMany({ where: { userId } });
+      await tx.passwordResetToken.deleteMany({ where: { userId } });
       await tx.familyInvitation.deleteMany({
         where: { OR: [{ invitedById: userId }, { invitedUserId: userId }] },
       });

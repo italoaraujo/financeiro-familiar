@@ -29,6 +29,21 @@ export class AuditLogInterceptor implements NestInterceptor {
 
     const startTime = Date.now();
     const url = request.originalUrl || request.url || '';
+    const cleanPath = url.split('?')[0];
+
+    // Endpoint bruto /mcp é auditado no nível de execução de tools (McpAuditService),
+    // evitando ruído com initialize, tools/list e consultas de leitura.
+    // Endpoint /webhooks/resend é auditado apenas após validação de assinatura Svix
+    // pelo ResendWebhookService, evitando gravar payloads não verificados ou PII bruta.
+    if (
+      cleanPath === '/mcp' ||
+      cleanPath === '/mcp/' ||
+      cleanPath === '/webhooks/resend' ||
+      cleanPath === '/webhooks/resend/'
+    ) {
+      return next.handle();
+    }
+
     const rawForwarded = request.headers?.['x-forwarded-for'];
     const forwardedIp = typeof rawForwarded === 'string'
       ? rawForwarded.split(',')[0].trim()
@@ -47,7 +62,6 @@ export class AuditLogInterceptor implements NestInterceptor {
       request.params?.familyId ||
       (entityName === 'Family' ? entityId : null) ||
       null;
-    const cleanPath = url.split('?')[0];
     const isPersonalEndpoint = /^\/?(auth|users)(\/|$)/i.test(cleanPath);
     const sanitizedBody = sanitizePayload(request.body, {
       redactPersonalFields: isPersonalEndpoint,

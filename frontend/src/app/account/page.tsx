@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import AppShell from '../../components/layout/AppShell';
+import { McpFamilyOption, McpTokensSection } from '../../components/account/McpTokensSection';
 import { Modal } from '../../components/ui/Modal';
 import { useAuth } from '../../context/AuthContext';
 import { apiRequest } from '../../lib/api';
@@ -62,6 +63,7 @@ export default function AccountPrivacyPage() {
   const [auditLoading, setAuditLoading] = useState(false);
 
   // Encerramento de conta
+  const [userFamilies, setUserFamilies] = useState<McpFamilyOption[]>([]);
   const [blockingFamilies, setBlockingFamilies] = useState<Array<{ id: string; name: string }>>([]);
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [deletePassword, setDeletePassword] = useState('');
@@ -108,6 +110,10 @@ export default function AccountPrivacyPage() {
     apiRequest<any[]>('/families')
       .then((fams) => {
         if (!active || !Array.isArray(fams)) return;
+        const mappedFamilies = fams
+          .filter((m) => m.family?.id && m.family?.name)
+          .map((m) => ({ id: m.family.id, name: m.family.name }));
+        setUserFamilies(mappedFamilies);
         const blockers = fams
           .filter(
             (m) =>
@@ -323,11 +329,14 @@ export default function AccountPrivacyPage() {
 
               {isEmailChanged && (
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-amber-400 mb-1">
+                  <label htmlFor="account-email-password" className="block text-xs font-semibold uppercase tracking-wider text-amber-400 mb-1">
                     Senha Atual (obrigatória para trocar o e-mail)
                   </label>
                   <input
+                    id="account-email-password"
+                    name="emailPassword"
                     type="password"
+                    autoComplete="current-password"
                     required
                     value={emailPassword}
                     onChange={(e) => setEmailPassword(e.target.value)}
@@ -373,11 +382,14 @@ export default function AccountPrivacyPage() {
 
             <form onSubmit={handleChangePassword} className="space-y-3.5">
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">
+                <label htmlFor="account-current-password" className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">
                   Senha Atual
                 </label>
                 <input
+                  id="account-current-password"
+                  name="currentPassword"
                   type="password"
+                  autoComplete="current-password"
                   required
                   value={currentPassword}
                   onChange={(e) => setCurrentPassword(e.target.value)}
@@ -386,11 +398,14 @@ export default function AccountPrivacyPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">
+                <label htmlFor="account-new-password" className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">
                   Nova Senha
                 </label>
                 <input
+                  id="account-new-password"
+                  name="newPassword"
                   type="password"
+                  autoComplete="new-password"
                   required
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
@@ -416,11 +431,14 @@ export default function AccountPrivacyPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">
+                <label htmlFor="account-confirm-new-password" className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">
                   Confirmar Nova Senha
                 </label>
                 <input
+                  id="account-confirm-new-password"
+                  name="confirmNewPassword"
                   type="password"
+                  autoComplete="new-password"
                   required
                   value={confirmNewPassword}
                   onChange={(e) => setConfirmNewPassword(e.target.value)}
@@ -465,6 +483,9 @@ export default function AccountPrivacyPage() {
             <span>{exporting ? 'Gerando JSON...' : 'Baixar meus dados (JSON)'}</span>
           </button>
         </section>
+
+        {/* MCP Remoto (Tokens de Acesso) */}
+        <McpTokensSection families={userFamilies} />
 
         {/* Atividades de Auditoria Próprias */}
         <section className="bg-slate-900/80 border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-xl space-y-4">
@@ -614,11 +635,14 @@ export default function AccountPrivacyPage() {
 
             <form onSubmit={handleDeleteAccount} className="space-y-3.5">
               <div>
-                <label className="block text-xs font-semibold uppercase text-slate-400 mb-1">
+                <label htmlFor="account-delete-password" className="block text-xs font-semibold uppercase text-slate-400 mb-1">
                   Senha Atual *
                 </label>
                 <input
+                  id="account-delete-password"
+                  name="deletePassword"
                   type="password"
+                  autoComplete="current-password"
                   required
                   value={deletePassword}
                   onChange={(e) => setDeletePassword(e.target.value)}

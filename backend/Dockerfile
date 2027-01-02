@@ -31,4 +31,4 @@ USER node
 
 EXPOSE 3001
 
-CMD ["sh", "-c", "npx prisma db push && if [ \"$APP_ENV\" = \"development\" ] || [ \"$ENABLE_SEED\" = \"true\" ]; then node dist/prisma/seed.js; fi && if [ -f dist/src/main.js ]; then node dist/src/main.js; else node dist/main.js; fi"]
+CMD ["sh", "-c", "npx prisma db push && node dist/prisma/seed.js && if [ -f dist/src/main.js ]; then node dist/src/main.js; else node dist/main.js; fi"]

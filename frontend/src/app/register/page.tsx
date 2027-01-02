@@ -143,13 +143,16 @@ export default function RegisterPage() {
 
               <form onSubmit={handleSubmit} className="space-y-3.5 sm:space-y-4">
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+                  <label htmlFor="register-name" className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
                     Nome Completo
                   </label>
                   <div className="relative">
                     <User className="h-4 w-4 sm:h-5 sm:w-5 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
                     <input
+                      id="register-name"
+                      name="name"
                       type="text"
+                      autoComplete="name"
                       required
                       value={name}
                       onChange={(e) => setName(e.target.value)}
@@ -160,13 +163,17 @@ export default function RegisterPage() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+                  <label htmlFor="register-email" className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
                     E-mail
                   </label>
                   <div className="relative">
                     <Mail className="h-4 w-4 sm:h-5 sm:w-5 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
                     <input
+                      id="register-email"
+                      name="email"
                       type="email"
+                      autoComplete="email"
+                      spellCheck={false}
                       required
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
@@ -177,13 +184,16 @@ export default function RegisterPage() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+                  <label htmlFor="register-password" className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
                     Senha
                   </label>
                   <div className="relative">
                     <Lock className="h-4 w-4 sm:h-5 sm:w-5 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
                     <input
+                      id="register-password"
+                      name="password"
                       type="password"
+                      autoComplete="new-password"
                       required
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
@@ -218,13 +228,16 @@ export default function RegisterPage() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+                  <label htmlFor="register-confirm-password" className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
                     Confirmar Senha
                   </label>
                   <div className="relative">
                     <Lock className="h-4 w-4 sm:h-5 sm:w-5 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
                     <input
+                      id="register-confirm-password"
+                      name="confirmPassword"
                       type="password"
+                      autoComplete="new-password"
                       required
                       value={confirmPassword}
                       onChange={(e) => setConfirmPassword(e.target.value)}

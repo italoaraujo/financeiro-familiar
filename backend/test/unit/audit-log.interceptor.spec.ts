@@ -338,4 +338,62 @@ describe('AuditLogInterceptor', () => {
       },
     });
   });
+
+  it('deve ignorar POST /mcp bruto mas continuar auditando POST /mcp/tokens', (done) => {
+    const rawMcpCtx = createMockContext('POST', '/mcp', { jsonrpc: '2.0', method: 'tools/list' });
+    const rawMcpTrailingCtx = createMockContext('POST', '/mcp/?foo=bar', { jsonrpc: '2.0', method: 'initialize' });
+    const tokensCtx = createMockContext('POST', '/mcp/tokens', { name: 'Cursor' }, { id: 'user-1' });
+    const next: CallHandler = { handle: () => of({ ok: true }) };
+
+    interceptor.intercept(rawMcpCtx, next).subscribe({
+      next: () => {
+        expect(auditLogsService.createLog).not.toHaveBeenCalled();
+
+        interceptor.intercept(rawMcpTrailingCtx, next).subscribe({
+          next: () => {
+            expect(auditLogsService.createLog).not.toHaveBeenCalled();
+
+            interceptor.intercept(tokensCtx, next).subscribe({
+              next: () => {
+                expect(auditLogsService.createLog).toHaveBeenCalledTimes(1);
+                expect(auditLogsService.createLog).toHaveBeenCalledWith(
+                  expect.objectContaining({
+                    method: 'POST',
+                    endpoint: '/mcp/tokens',
+                    action: AuditAction.CREATE,
+                  }),
+                );
+                done();
+              },
+            });
+          },
+        });
+      },
+    });
+  });
+
+  it('deve ignorar POST /webhooks/resend bruto (com ou sem barra final)', (done) => {
+    const webhookCtx = createMockContext('POST', '/webhooks/resend', {
+      type: 'email.bounced',
+      data: { to: ['user@example.com'] },
+    });
+    const webhookTrailingCtx = createMockContext('POST', '/webhooks/resend/', {
+      type: 'email.complained',
+      data: { to: ['user@example.com'] },
+    });
+    const next: CallHandler = { handle: () => of({ received: true }) };
+
+    interceptor.intercept(webhookCtx, next).subscribe({
+      next: () => {
+        expect(auditLogsService.createLog).not.toHaveBeenCalled();
+
+        interceptor.intercept(webhookTrailingCtx, next).subscribe({
+          next: () => {
+            expect(auditLogsService.createLog).not.toHaveBeenCalled();
+            done();
+          },
+        });
+      },
+    });
+  });
 });
