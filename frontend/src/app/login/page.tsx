@@ -143,19 +143,9 @@ export default function LoginPage() {
             </div>
 
             <div>
-              <div className="flex items-center justify-between gap-2 mb-1.5">
-                <label htmlFor="login-password" className="block text-xs font-semibold uppercase tracking-wider text-slate-400">
-                  Senha
-                </label>
-                {passwordResetEnabled && (
-                  <Link
-                    href="/forgot-password"
-                    className="text-xs font-medium text-emerald-400 hover:text-emerald-300 hover:underline transition-colors"
-                  >
-                    Esqueci minha senha
-                  </Link>
-                )}
-              </div>
+              <label htmlFor="login-password" className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+                Senha
+              </label>
               <div className="relative">
                 <Lock className="h-4 w-4 sm:h-5 sm:w-5 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
@@ -170,6 +160,16 @@ export default function LoginPage() {
                   className="w-full bg-slate-800/80 border border-slate-700/80 rounded-xl pl-10 sm:pl-11 pr-4 py-2 sm:py-2.5 text-xs sm:text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-all"
                 />
               </div>
+              {passwordResetEnabled && (
+                <div className="mt-1.5 flex justify-end">
+                  <Link
+                    href="/forgot-password"
+                    className="text-xs font-medium text-emerald-400 hover:text-emerald-300 hover:underline transition-colors"
+                  >
+                    Esqueci minha senha
+                  </Link>
+                </div>
+              )}
             </div>
 
             <button
